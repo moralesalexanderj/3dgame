@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Opción 4 — Toon outline + juice</title>
+<title>Opción 4 — Kitsune Toon</title>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#aee3f5;font-family:system-ui,sans-serif}
 #c{width:100%;height:100%;touch-action:none;outline:none;display:block}
@@ -15,16 +15,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:#aee3f5;font-family:sy
 </head>
 <body>
 <canvas id="c"></canvas>
-<div class="hud"><h1>4 · Toon + outline (estilo Hi-Fi Rush / BotW)</h1><p>Cel shading 2 bandas + outline · toca la escena para el salto</p></div>
+<div class="hud"><h1>4 · Kitsune (estilo toon)</h1><p>Cel shading + outline · toca la escena y verás saltar al zorro</p></div>
 <script>
 const canvas=document.getElementById("c");
 const engine=new BABYLON.Engine(canvas,true,{stencil:false},true);
 const scene=new BABYLON.Scene(engine);
 scene.clearColor=new BABYLON.Color4(0.05,0.05,0.08,1);
 
-const cam=new BABYLON.ArcRotateCamera("cam",-Math.PI/2,1.15,16,new BABYLON.Vector3(0,2,0),scene);
+const cam=new BABYLON.ArcRotateCamera("cam",-Math.PI/2,1.15,9.5,new BABYLON.Vector3(0,1.4,0),scene);
 cam.attachControl(canvas,true);
-cam.lowerRadiusLimit=7;cam.upperRadiusLimit=30;cam.upperBetaLimit=1.5;
+cam.lowerRadiusLimit=5;cam.upperRadiusLimit=26;cam.upperBetaLimit=1.5;
 cam.useAutoRotationBehavior=true;cam.autoRotationBehavior.idleRotationSpeed=0.08;
 cam.wheelDeltaPercentage=0.01;cam.pinchDeltaPercentage=0.01;
 
@@ -63,7 +63,11 @@ ground.position.y=-0.3;ground.material=celMat("#6fc25a");
 const ring=BABYLON.MeshBuilder.CreateTorus("r",{diameter:20,thickness:0.35,tessellation:48},scene);
 ring.position.y=0.05;ring.scaling.y=0.4;ring.material=celMat("#f2e29b");
 
-function outline(m){m.renderOutline=true;m.outlineWidth=0.045;m.outlineColor=new BABYLON.Color3(0.07,0.06,0.12);m.isPickable=false;return m;}
+function outline(m,w){
+m.renderOutline=true;m.outlineWidth=w||0.045;
+m.outlineColor=new BABYLON.Color3(0.07,0.06,0.12);
+m.isPickable=false;return m;
+}
 function tree(x,z,s){
 const tr=BABYLON.MeshBuilder.CreateCylinder("t",{height:1.8*s,diameter:0.4*s,tessellation:7},scene);
 tr.position.set(x,0.9*s,z);tr.material=celMat("#7a4a2b");
@@ -74,50 +78,80 @@ co.position.set(x,2.6*s,z);co.scaling.y=1.15;co.material=celMat(["#3f9b3f","#57b
 tree(-7,3,1.1);tree(6.5,4.5,0.9);tree(-4,-8,1.25);tree(8,-6,0.8);tree(-11,-2,0.7);
 for(let i=0;i<7;i++){
 const a=i/7*Math.PI*2+0.4;
-const r=BABYLON.MeshBuilder.CreatePolyhedron("rk",{type:1,size:0.5+Math.random()*0.5},scene);
-r.position.set(Math.cos(a)*13,0.4,Math.sin(a)*13);r.rotation.y=Math.random()*3;r.material=celMat("#9aa1ad");outline(r);
+const rk=BABYLON.MeshBuilder.CreatePolyhedron("rk"+i,{type:1,size:0.5+Math.random()*0.5},scene);
+rk.position.set(Math.cos(a)*13,0.4,Math.sin(a)*13);rk.rotation.y=Math.random()*3;rk.material=celMat("#9aa1ad");outline(rk);
 }
 
+const fur=celMat("#f7ede2"),accent=celMat("#e8734a"),dark=celMat("#2b2233"),scarfM=celMat("#d6455f"),white=celMat("#ffffff");
 const hero=new BABYLON.TransformNode("hero",scene);
-const fur=celMat("#f7ede2"),accent=celMat("#e8734a"),dark=celMat("#2b2233"),scarfM=celMat("#d6455f");
-const body=BABYLON.MeshBuilder.CreateSphere("body",{diameter:1.25,segments:16},scene);
-body.position.y=0.72;body.scaling.set(1,0.88,1.18);body.material=fur;body.parent=hero;outline(body);
-const chest=BABYLON.MeshBuilder.CreateSphere("chest",{diameter:0.85,segments:12},scene);
-chest.position.set(0,0.62,0.38);chest.scaling.set(0.75,0.7,0.8);chest.material=fur;chest.parent=hero;outline(chest,0.035);
-const headG=new BABYLON.TransformNode("headG",scene);headG.parent=hero;headG.position.set(0,1.5,0.25);
-const head=BABYLON.MeshBuilder.CreateSphere("head",{diameter:0.98,segments:16},scene);
-head.scaling.set(1,0.92,0.95);head.material=fur;head.parent=headG;outline(head);
-const snout=BABYLON.MeshBuilder.CreateSphere("sn",{diameter:0.42,segments:12},scene);
-snout.position.set(0,-0.06,0.52);snout.scaling.set(1,0.75,1.25);snout.material=fur;snout.parent=headG;outline(snout,0.035);
-const nose=BABYLON.MeshBuilder.CreateSphere("no",{diameter:0.14,segments:8},scene);
-nose.position.set(0,0.02,0.74);nose.material=dark;nose.parent=headG;
-const earL=BABYLON.MeshBuilder.CreateCylinder("el",{height:0.55,diameterTop:0,diameterBottom:0.32,tessellation:4},scene);
-earL.position.set(-0.3,0.62,-0.02);earL.rotation.z=0.3;earL.material=accent;earL.parent=headG;outline(earL,0.035);
-const earR=BABYLON.MeshBuilder.CreateCylinder("er",{height:0.55,diameterTop:0,diameterBottom:0.32,tessellation:4},scene);
-earR.position.set(0.3,0.62,-0.02);earR.rotation.z=-0.3;earR.material=accent;earR.parent=headG;outline(earR,0.035);
-const eyeL=BABYLON.MeshBuilder.CreateSphere("eyl",{diameter:0.1,segments:8},scene);
-eyeL.position.set(-0.2,0.12,0.44);eyeL.material=dark;eyeL.parent=headG;
-const eyeR=BABYLON.MeshBuilder.CreateSphere("eyr",{diameter:0.1,segments:8},scene);
-eyeR.position.set(0.2,0.12,0.44);eyeR.material=dark;eyeR.parent=headG;
-const tailG=new BABYLON.TransformNode("tailG",scene);tailG.parent=hero;tailG.position.set(0,0.85,-0.5);
-const t1=BABYLON.MeshBuilder.CreateSphere("t1",{diameter:0.55,segments:12},scene);
-t1.position.set(0,0.1,-0.28);t1.material=fur;t1.parent=tailG;outline(t1,0.035);
-const t2=BABYLON.MeshBuilder.CreateSphere("t2",{diameter:0.44,segments:12},scene);
-t2.position.set(0,0.32,-0.55);t2.material=fur;t2.parent=tailG;outline(t2,0.035);
-const t3=BABYLON.MeshBuilder.CreateSphere("t3",{diameter:0.34,segments:12},scene);
-t3.position.set(0,0.6,-0.72);t3.material=accent;t3.parent=tailG;outline(t3,0.035);
-[[-0.32,0.32],[0.32,0.32],[-0.32,-0.28],[0.32,-0.28]].forEach((p,i)=>{
-const leg=BABYLON.MeshBuilder.CreateCapsule("lg"+i,{height:0.42,radius:0.1},scene);
-leg.position.set(p[0],0.2,p[1]);leg.material=accent;leg.parent=hero;outline(leg,0.03);
-});
-const scarf=BABYLON.MeshBuilder.CreateTorus("sc",{diameter:0.72,thickness:0.13,tessellation:24},scene);
-scarf.position.set(0,1.22,0.2);scarf.rotation.x=0.25;scarf.material=scarfM;scarf.parent=hero;outline(scarf,0.035);
 
-const shadow=BABYLON.MeshBuilder.CreateDisc("sh",{radius:1,tessellation:32},scene);
-shadow.rotation.x=Math.PI/2;shadow.position.y=0.04;
-const shm=new BABYLON.StandardMaterial("shm",scene);
-shm.diffuseColor=new BABYLON.Color3(0,0,0);shm.alpha=0.28;shm.disableLighting=true;
-shadow.material=shm;shadow.isPickable=false;
+const body=BABYLON.MeshBuilder.CreateSphere("body",{diameter:1.3,segments:16},scene);
+body.position.y=0.78;body.scaling.set(0.95,0.85,1.2);body.material=fur;body.parent=hero;outline(body);
+const chest=BABYLON.MeshBuilder.CreateSphere("chest",{diameter:0.9,segments:12},scene);
+chest.position.set(0,0.68,0.42);chest.scaling.set(0.8,0.72,0.85);chest.material=white;chest.parent=hero;outline(chest,0.035);
+
+const headG=new BABYLON.TransformNode("headG",scene);
+headG.parent=hero;headG.position.set(0,1.62,0.3);
+const head=BABYLON.MeshBuilder.CreateSphere("head",{diameter:1.0,segments:16},scene);
+head.scaling.set(1,0.94,0.98);head.material=fur;head.parent=headG;outline(head);
+const snout=BABYLON.MeshBuilder.CreateSphere("sn",{diameter:0.44,segments:12},scene);
+snout.position.set(0,-0.04,0.55);snout.scaling.set(1,0.72,1.3);snout.material=white;snout.parent=headG;outline(snout,0.035);
+const nose=BABYLON.MeshBuilder.CreateSphere("no",{diameter:0.13,segments:8},scene);
+nose.position.set(0,0.05,0.83);nose.material=dark;nose.parent=headG;
+const cheekL=BABYLON.MeshBuilder.CreateSphere("ckl",{diameter:0.5,segments:10},scene);
+cheekL.position.set(-0.42,-0.12,0.25);cheekL.scaling.set(0.72,0.52,0.6);cheekL.material=white;cheekL.parent=headG;outline(cheekL,0.03);
+const cheekR=BABYLON.MeshBuilder.CreateSphere("ckr",{diameter:0.5,segments:10},scene);
+cheekR.position.set(0.42,-0.12,0.25);cheekR.scaling.set(0.72,0.52,0.6);cheekR.material=white;cheekR.parent=headG;outline(cheekR,0.03);
+const earL=BABYLON.MeshBuilder.CreateCylinder("el",{height:0.62,diameterTop:0,diameterBottom:0.36,tessellation:4},scene);
+earL.position.set(-0.31,0.66,-0.02);earL.rotation.z=0.32;earL.material=accent;earL.parent=headG;outline(earL,0.035);
+const earR=BABYLON.MeshBuilder.CreateCylinder("er",{height:0.62,diameterTop:0,diameterBottom:0.36,tessellation:4},scene);
+earR.position.set(0.31,0.66,-0.02);earR.rotation.z=-0.32;earR.material=accent;earR.parent=headG;outline(earR,0.035);
+const inL=BABYLON.MeshBuilder.CreateCylinder("inl",{height:0.34,diameterTop:0,diameterBottom:0.18,tessellation:4},scene);
+inL.position.set(-0.31,0.6,0.08);inL.rotation.z=0.32;inL.material=dark;inL.parent=headG;
+const inR=BABYLON.MeshBuilder.CreateCylinder("inr",{height:0.34,diameterTop:0,diameterBottom:0.18,tessellation:4},scene);
+inR.position.set(0.31,0.6,0.08);inR.rotation.z=-0.32;inR.material=dark;inR.parent=headG;
+const eyeL=BABYLON.MeshBuilder.CreateSphere("eyl",{diameter:0.12,segments:8},scene);
+eyeL.position.set(-0.24,0.15,0.47);eyeL.material=dark;eyeL.parent=headG;
+const eyeR=BABYLON.MeshBuilder.CreateSphere("eyr",{diameter:0.12,segments:8},scene);
+eyeR.position.set(0.24,0.15,0.47);eyeR.material=dark;eyeR.parent=headG;
+const glintL=BABYLON.MeshBuilder.CreateSphere("gll",{diameter:0.045,segments:6},scene);
+glintL.position.set(-0.22,0.19,0.53);glintL.material=white;glintL.parent=headG;
+const glintR=BABYLON.MeshBuilder.CreateSphere("glr",{diameter:0.045,segments:6},scene);
+glintR.position.set(0.26,0.19,0.53);glintR.material=white;glintR.parent=headG;
+
+const legs=[];
+[[-0.34,0.34],[0.34,0.34],[-0.34,-0.32],[0.34,-0.32]].forEach((p,i)=>{
+const leg=BABYLON.MeshBuilder.CreateCapsule("lg"+i,{height:0.46,radius:0.11},scene);
+leg.position.set(p[0],0.24,p[1]);leg.material=accent;leg.parent=hero;outline(leg,0.03);
+const paw=BABYLON.MeshBuilder.CreateSphere("pw"+i,{diameter:0.17,segments:8},scene);
+paw.position.set(0,-0.2,0.02);paw.material=white;paw.parent=leg;
+legs.push(leg);
+});
+
+const tailBase=new BABYLON.TransformNode("tailBase",scene);
+tailBase.parent=hero;tailBase.position.set(0,0.95,-0.58);
+const tailSegs=[];
+let tp=tailBase;
+const tailSizes=[0.52,0.48,0.44,0.4,0.4];
+for(let i=0;i<5;i++){
+const seg=BABYLON.MeshBuilder.CreateSphere("ts"+i,{diameter:tailSizes[i],segments:12},scene);
+seg.position.set(0,0.07,-0.24);
+seg.material=i===4?white:(i>=2?accent:fur);
+seg.parent=tp;outline(seg,0.035);
+tailSegs.push(seg);tp=seg;
+}
+
+const scarfKnot=BABYLON.MeshBuilder.CreateTorus("sk",{diameter:0.7,thickness:0.14,tessellation:24},scene);
+scarfKnot.position.set(0,1.36,0.32);scarfKnot.rotation.x=0.3;scarfKnot.material=scarfM;scarfKnot.parent=hero;outline(scarfKnot,0.035);
+const scarfSegs=[];
+let sp=scarfKnot;
+for(let i=0;i<4;i++){
+const seg=BABYLON.MeshBuilder.CreateBox("ss"+i,{width:0.17,height:0.045,depth:0.24},scene);
+seg.position.set(0.05*Math.sin(i*1.7),-0.02,-0.16);
+seg.material=scarfM;seg.parent=sp;
+if(i>0)outline(seg,0.025);
+scarfSegs.push(seg);sp=seg;
+}
 
 function softTex(){
 const dt=new BABYLON.DynamicTexture("pt",{width:64,height:64},scene,false);
@@ -126,7 +160,7 @@ const g=ctx.createRadialGradient(32,32,0,32,32,32);
 g.addColorStop(0,"rgba(255,255,255,1)");g.addColorStop(0.5,"rgba(255,255,255,0.6)");g.addColorStop(1,"rgba(255,255,255,0)");
 ctx.fillStyle=g;ctx.fillRect(0,0,64,64);dt.update();dt.hasAlpha=true;return dt;
 }
-const burst=new BABYLON.ParticleSystem("burst",200,scene);
+const burst=new BABYLON.ParticleSystem("burst",260,scene);
 burst.particleTexture=softTex();
 burst.emitter=new BABYLON.Vector3(0,0.4,0);
 burst.minEmitBox=new BABYLON.Vector3(-0.4,0,-0.4);burst.maxEmitBox=new BABYLON.Vector3(0.4,0.3,0.4);
@@ -137,42 +171,142 @@ burst.emitRate=0;burst.blendMode=BABYLON.ParticleSystem.BLENDMODE_STANDARD;
 burst.direction1=new BABYLON.Vector3(-2,4,-2);burst.direction2=new BABYLON.Vector3(2,7,2);
 burst.gravity=new BABYLON.Vector3(0,-9,0);burst.updateSpeed=0.016;
 
-let jumpT=-1,idle=0,blinkT=0;
+const dust=new BABYLON.ParticleSystem("dust",120,scene);
+dust.particleTexture=softTex();
+dust.emitter=new BABYLON.Vector3(0,0.1,0);
+dust.minEmitBox=new BABYLON.Vector3(-0.5,0,-0.5);dust.maxEmitBox=new BABYLON.Vector3(0.5,0.05,0.5);
+dust.color1=new BABYLON.Color4(0.95,0.92,0.85,0.55);dust.color2=new BABYLON.Color4(0.85,0.8,0.7,0.35);
+dust.colorDead=new BABYLON.Color4(0.8,0.75,0.65,0);
+dust.minSize=0.2;dust.maxSize=0.55;dust.minLifeTime=0.4;dust.maxLifeTime=0.8;
+dust.emitRate=0;dust.blendMode=BABYLON.ParticleSystem.BLENDMODE_STANDARD;
+dust.direction1=new BABYLON.Vector3(-1.5,0.5,-1.5);dust.direction2=new BABYLON.Vector3(1.5,1.2,1.5);
+dust.gravity=new BABYLON.Vector3(0,-2,0);dust.updateSpeed=0.016;
+
+const ffMat=new BABYLON.StandardMaterial("ffm",scene);
+ffMat.emissiveColor=new BABYLON.Color3(0.3,0.8,1);ffMat.disableLighting=true;ffMat.diffuseColor=new BABYLON.Color3(0,0,0);
+const ffGlow=new BABYLON.StandardMaterial("ffg",scene);
+ffGlow.emissiveTexture=softTex();ffGlow.opacityTexture=softTex();
+ffGlow.emissiveColor=new BABYLON.Color3(0.25,0.7,1);ffGlow.disableLighting=true;
+ffGlow.diffuseColor=new BABYLON.Color3(0,0,0);ffGlow.alphaMode=BABYLON.Engine.ALPHA_ADD;ffGlow.backFaceCulling=false;
+const ff=new BABYLON.TransformNode("ff",scene);ff.parent=hero;
+const ffOrb=BABYLON.MeshBuilder.CreateSphere("ffo",{diameter:0.2,segments:10},scene);
+ffOrb.material=ffMat;ffOrb.parent=ff;ffOrb.isPickable=false;
+const ffHalo=BABYLON.MeshBuilder.CreatePlane("ffh",{width:1.1,height:1.1},scene);
+ffHalo.material=ffGlow;ffHalo.billboardMode=BABYLON.Mesh.BILLBOARDMODE_ALL;ffHalo.parent=ff;ffHalo.isPickable=false;
+const ffTrail=new BABYLON.ParticleSystem("fft",120,scene);
+ffTrail.particleTexture=softTex();
+ffTrail.emitter=new BABYLON.Vector3(0,2.3,0);
+ffTrail.minEmitBox=new BABYLON.Vector3(-0.05,-0.05,-0.05);ffTrail.maxEmitBox=new BABYLON.Vector3(0.05,0.05,0.05);
+ffTrail.color1=new BABYLON.Color4(0.3,0.8,1,0.8);ffTrail.color2=new BABYLON.Color4(0.5,0.5,1,0.5);
+ffTrail.colorDead=new BABYLON.Color4(0.2,0.4,1,0);
+ffTrail.minSize=0.06;ffTrail.maxSize=0.2;ffTrail.minLifeTime=0.6;ffTrail.maxLifeTime=1.3;
+ffTrail.emitRate=30;ffTrail.blendMode=BABYLON.ParticleSystem.BLENDMODE_ADD;
+ffTrail.direction1=new BABYLON.Vector3(-0.1,0.05,-0.1);ffTrail.direction2=new BABYLON.Vector3(0.1,0.15,0.1);
+ffTrail.minEmitPower=0.05;ffTrail.maxEmitPower=0.2;ffTrail.updateSpeed=0.012;
+ffTrail.start();
+
+const shadow=BABYLON.MeshBuilder.CreateDisc("sh",{radius:1,tessellation:32},scene);
+shadow.rotation.x=Math.PI/2;shadow.position.y=0.04;
+const shm=new BABYLON.StandardMaterial("shm",scene);
+shm.diffuseColor=new BABYLON.Color3(0,0,0);shm.alpha=0.28;shm.disableLighting=true;
+shadow.material=shm;shadow.isPickable=false;
+
+let state="idle",crouchT=0,jy=0,jvy=0,landT=0,idleClock=0,sitAmt=0;
+let idle=0,blinkT=0,twitch=0;
 scene.onPointerObservable.add((pi)=>{
-if(pi.type===BABYLON.PointerEventTypes.POINTERTAP){
-jumpT=0;
-burst.emitter=new BABYLON.Vector3(hero.position.x,0.3,hero.position.z);
-burst.manualEmitCount=90;
+if(pi.type===BABYLON.PointerEventTypes.POINTERTAP&&(state==="idle"||state==="land")){
+state="crouch";crouchT=0;idleClock=0;
 }
 });
 
 let t=0;
 engine.runRenderLoop(()=>{
-const dt=engine.getDeltaTime()/1000;t+=dt;idle+=dt;
-if(jumpT>=0){
-jumpT+=dt*1.6;
-if(jumpT>=1){jumpT=-1;hero.scaling.set(1,1,1);hero.position.y=0;}
-else{
-const s=Math.sin(Math.PI*jumpT);
-hero.position.y=s*2.2;
-hero.scaling.set(1+s*0.12,1-s*0.22,1+s*0.12);
-}
-}else{
-hero.position.y=Math.sin(idle*2.2)*0.06;
-}
+const dt=engine.getDeltaTime()/1000;t+=dt;idle+=dt;idleClock+=dt;
 blinkT+=dt;
-if(blinkT>3.4)blinkT=0;
+if(blinkT>3.1+Math.random()*0.6)blinkT=0;
 const es=blinkT<0.12?0.12:1;
 eyeL.scaling.y=es;eyeR.scaling.y=es;
-tailG.rotation.y=Math.sin(idle*2.8)*0.35;
-tailG.rotation.x=Math.sin(idle*1.7)*0.08;
+
+twitch-=dt;
+if(twitch<-3-Math.random()*3)twitch=0.22;
+const tw=twitch>0?Math.sin(twitch*45)*0.12:0;
 earL.rotation.x=Math.sin(idle*3.1)*0.06;
-earR.rotation.x=Math.sin(idle*3.3)*0.06;
-headG.rotation.y=Math.sin(idle*0.9)*0.12;
-scarf.rotation.z=Math.sin(idle*2.2)*0.08;
+earR.rotation.x=Math.sin(idle*3.3)*0.06+tw;
+
+const sitT=(state==="idle"&&idleClock>7)?1:0;
+sitAmt+=(sitT-sitAmt)*Math.min(1,dt*2);
+if(idleClock>11)idleClock=0;
+
+if(state==="idle"){
+hero.position.y=Math.sin(idle*2.2)*0.04;
+const br=Math.sin(idle*2.4)*0.5+0.5;
+body.scaling.set(0.95+br*0.02,0.85+br*0.035,1.2);
+body.rotation.x=-0.55*sitAmt;
+body.position.y=0.78-0.22*sitAmt;
+chest.position.y=0.68-0.22*sitAmt;
+headG.position.y=1.62-0.08*sitAmt;
+headG.rotation.x=0.15*sitAmt;
+legs[2].scaling.y=1-0.62*sitAmt;
+legs[3].scaling.y=1-0.62*sitAmt;
+legs[0].scaling.y=1-0.15*sitAmt;
+legs[1].scaling.y=1-0.15*sitAmt;
+}else if(state==="crouch"){
+crouchT+=dt;
+const k=Math.min(1,crouchT/0.16);
+hero.scaling.set(1+0.12*k,1-0.3*k,1+0.12*k);
+if(crouchT>=0.16){
+state="air";jy=0;jvy=7.8;
+hero.scaling.set(0.92,1.14,0.92);
+burst.emitter=new BABYLON.Vector3(0,0.3,0);
+burst.manualEmitCount=40;
+dust.manualEmitCount=18;
+}
+}else if(state==="air"){
+jvy-=22*dt;jy+=jvy*dt;
+hero.position.y=Math.max(0,jy);
+hero.scaling.set(0.94,1.1,0.94);
+tailSegs.forEach(s=>{s.rotation.x+=(-0.3-s.rotation.x)*Math.min(1,dt*8);});
+if(jy<=0){
+hero.position.y=0;state="land";landT=0;
+dust.emitter=new BABYLON.Vector3(0,0.1,0);
+dust.manualEmitCount=26;
+}
+}else if(state==="land"){
+landT+=dt;
+const sq=0.34*Math.exp(-landT*7);
+hero.scaling.set(1+sq,1-sq,1+sq);
+if(landT>0.32){
+state="idle";idleClock=0;hero.scaling.set(1,1,1);
+}
+}
+
+const baseYaw=Math.atan2(cam.position.x-hero.position.x,cam.position.z-hero.position.z);
+const wantY=state==="idle"?BABYLON.Scalar.Clamp(baseYaw*0.5,-0.6,0.6)*(1-sitAmt*0.6):0;
+headG.rotation.y+=(wantY-headG.rotation.y)*Math.min(1,dt*3.5);
+headG.rotation.z=Math.sin(idle*0.8)*0.04;
+
+tailSegs.forEach((s,i)=>{
+if(state!=="air"){
+s.rotation.y=Math.sin(idle*2.6-i*0.55)*0.24;
+s.rotation.x=Math.sin(idle*1.9-i*0.45)*0.12;
+}
+});
+scarfSegs.forEach((s,i)=>{
+s.rotation.x=Math.sin(idle*3.2-i*0.7)*0.3+(state==="air"?-0.5:0);
+s.rotation.z=Math.sin(idle*2.1-i*0.5)*0.15;
+});
+scarfKnot.rotation.z=Math.sin(idle*2.2)*0.07;
+
+ff.position.set(Math.sin(idle*1.2)*0.55,2.35+Math.sin(idle*2.3)*0.2-sitAmt*0.25,-0.35+Math.cos(idle*1.6)*0.35);
+const pulse=1+Math.sin(idle*5)*0.12;
+ffOrb.scaling.setAll(pulse);
+ffHalo.scaling.setAll(pulse);
+ffTrail.emitter=ff.getAbsolutePosition();
+
 const h=Math.max(0,hero.position.y);
 shadow.position.set(hero.position.x,0.05,hero.position.z);
 const ss=1/(1+h*0.55);shadow.scaling.set(ss,ss,1);shm.alpha=0.3*ss;
+
 celMats.forEach(m=>m.setVector3("uCam",cam.position));
 scene.render();
 });
