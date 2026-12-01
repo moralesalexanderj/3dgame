@@ -95,6 +95,18 @@ const beam=new THREE.Mesh(new THREE.CylinderGeometry(0.06,1.5,1.9,40,1,true),
 new THREE.MeshBasicMaterial({color:0x0fb8dd,transparent:true,opacity:0.06,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
 beam.position.y=-1.05;scene.add(beam);
 
+const moth=new THREE.Group();
+const wingGeo=new THREE.BufferGeometry();
+wingGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array([0,0,0,0.55,0.1,0.18,0.48,0.16,-0.34]),3));
+wingGeo.computeVertexNormals();
+const wingMat=new THREE.MeshBasicMaterial({color:0x2bd9ff,transparent:true,opacity:0.55,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,depthWrite:false});
+const wingL=new THREE.Mesh(wingGeo,wingMat);moth.add(wingL);
+const wingR=new THREE.Mesh(wingGeo.clone(),wingMat);wingR.scale.x=-1;moth.add(wingR);
+const mbody=new THREE.Mesh(new THREE.OctahedronGeometry(0.09),new THREE.MeshBasicMaterial({color:0x9ff2ff,transparent:true,opacity:0.9,blending:THREE.AdditiveBlending}));
+moth.add(mbody);
+scene.add(moth);
+let mothA=0;
+
 const composer=new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene,camera));
 composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),1.5,0.55,0.05));
@@ -117,6 +129,12 @@ core.rotation.y=t*0.25;core.rotation.z=Math.sin(t*0.3)*0.15;
 wire.rotation.y=-t*0.18;wire.rotation.x=t*0.1;
 ring1.rotation.z=t*0.5;ring2.rotation.z=-t*0.35;
 parts.rotation.y=t*0.08;
+mothA+=0.011+glitch*0.02;
+moth.position.set(Math.cos(mothA)*2.1,0.5+Math.sin(mothA*2.7)*0.5,Math.sin(mothA)*2.1);
+moth.rotation.y=-mothA+Math.PI/2;
+wingL.rotation.y=Math.sin(t*14)*0.9;
+wingR.rotation.y=-Math.sin(t*14)*0.9;
+if(glitch>0.8&&Math.random()<0.1)mothA+=Math.random()*2-1;
 controls.update();
 composer.render();
 });

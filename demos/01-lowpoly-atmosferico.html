@@ -141,6 +141,32 @@ sunMat.emissiveColor=new BABYLON.Color3(1,0.95,0.78);sunMat.disableLighting=true
 const sunM=BABYLON.MeshBuilder.CreateSphere("sun",{diameter:10},scene);
 sunM.position.set(70,62,55);sunM.material=sunMat;sunM.isPickable=false;
 
+const furM=new BABYLON.StandardMaterial("fM",scene);
+furM.diffuseColor=new BABYLON.Color3(0.9,0.55,0.3);furM.specularColor=new BABYLON.Color3(0,0,0);
+const creamM=new BABYLON.StandardMaterial("cM",scene);
+creamM.diffuseColor=new BABYLON.Color3(0.96,0.92,0.85);creamM.specularColor=new BABYLON.Color3(0,0,0);
+const darkM=new BABYLON.StandardMaterial("dkM",scene);
+darkM.diffuseColor=new BABYLON.Color3(0.2,0.15,0.15);darkM.specularColor=new BABYLON.Color3(0,0,0);
+const fox=new BABYLON.TransformNode("fox",scene);
+function foxPart(name,geo,mat,x,y,z){
+const mesh=BABYLON.MeshBuilder[name](name,geo,scene);
+mesh.position.set(x,y,z);mesh.material=mat;mesh.convertToFlatShadedMesh();mesh.parent=fox;mesh.isPickable=false;
+return mesh;
+}
+foxPart("fb",{diameter:1,segments:8},furM,0,0.55,0).scaling.set(0.8,0.72,1.15);
+foxPart("fh",{diameter:0.72,segments:8},furM,0,0.9,0.6);
+foxPart("fs",{height:0.35,diameterTop:0.04,diameterBottom:0.2,tessellation:4},creamM,0,0.82,0.98).rotation.x=Math.PI/2;
+foxPart("fel",{height:0.36,diameterTop:0,diameterBottom:0.2,tessellation:4},furM,-0.22,1.28,0.5);
+foxPart("fer",{height:0.36,diameterTop:0,diameterBottom:0.2,tessellation:4},furM,0.22,1.28,0.5);
+foxPart("ft",{height:0.65,diameterTop:0.05,diameterBottom:0.26,tessellation:5},furM,0,0.82,-0.72).rotation.x=-Math.PI/3;
+foxPart("ftip",{diameter:0.2,segments:6},creamM,0,1.02,-1.0);
+[[-0.25,0.35],[0.25,0.35],[-0.25,-0.35],[0.25,-0.35]].forEach((p,i)=>{
+foxPart("fl"+i,{height:0.36,diameter:0.14,tessellation:5},darkM,p[0],0.18,p[1]);
+});
+foxPart("fne",{diameter:0.09,segments:6},darkM,0,0.86,1.12);
+let foxT=1,foxWalk=0;
+const foxTarget=new BABYLON.Vector3(8,0,6);
+
 const pip=new BABYLON.DefaultRenderingPipeline("pip",false,scene,[cam]);
 pip.fxaaEnabled=true;
 pip.imageProcessing.contrast=1.12;pip.imageProcessing.exposure=1.05;
@@ -148,8 +174,27 @@ pip.imageProcessing.vignetteEnabled=true;pip.imageProcessing.vignetteWeight=1.8;
 
 let t=0;
 engine.runRenderLoop(()=>{
-t+=engine.getDeltaTime()/1000;
+const dt=engine.getDeltaTime()/1000;t+=dt;
 islands.forEach(o=>{o.g.position.y=o.y0+Math.sin(t*0.5+o.ph)*0.7;});
+foxT-=dt;
+if(foxT<=0){
+const a=Math.random()*Math.PI*2,d=7+Math.random()*15;
+const nx=fox.position.x+Math.cos(a)*d,nz=fox.position.z+Math.sin(a)*d;
+const hh=H(nx,nz)+5;
+if(hh>1.8&&hh<7.5){foxTarget.set(nx,0,nz);foxT=3.5+Math.random()*4;}else{foxT=0.4;}
+}else{
+const dx=foxTarget.x-fox.position.x,dz=foxTarget.z-fox.position.z;
+const dist=Math.hypot(dx,dz);
+if(dist>0.35){
+const sp=2.4;
+fox.position.x+=dx/dist*sp*dt;fox.position.z+=dz/dist*sp*dt;
+fox.rotation.y=Math.atan2(dx,dz);
+foxWalk+=dt*9;
+fox.position.y=H(fox.position.x,fox.position.z)+5+Math.abs(Math.sin(foxWalk))*0.07;
+}else{
+fox.position.y=H(fox.position.x,fox.position.z)+5;
+}
+}
 scene.render();
 });
 window.addEventListener("resize",()=>engine.resize());

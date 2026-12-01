@@ -131,10 +131,41 @@ flies.direction1=new BABYLON.Vector3(-0.4,0.2,-0.4);flies.direction2=new BABYLON
 flies.minEmitPower=0.2;flies.maxEmitPower=0.6;flies.updateSpeed=0.02;
 flies.start();
 
+const wisp=new BABYLON.TransformNode("wisp",scene);
+const wcm=new BABYLON.StandardMaterial("wcm",scene);
+wcm.emissiveColor=new BABYLON.Color3(0.75,0.9,1);wcm.disableLighting=true;wcm.diffuseColor=new BABYLON.Color3(0,0,0);
+const wcore=BABYLON.MeshBuilder.CreateSphere("wc",{diameter:0.55,segments:16},scene);
+wcore.material=wcm;wcore.parent=wisp;wcore.isPickable=false;
+const who=BABYLON.MeshBuilder.CreatePlane("who",{width:3.2,height:3.2},scene);
+who.material=glowMat(radialTex(128,[[0,"rgba(190,230,255,0.9)"],[0.4,"rgba(150,200,255,0.35)"],[1,"rgba(120,180,255,0)"]]),BABYLON.Engine.ALPHA_ADD);
+who.billboardMode=BABYLON.Mesh.BILLBOARDMODE_ALL;who.parent=wisp;who.isPickable=false;
+const orbit=new BABYLON.TransformNode("worb",scene);orbit.parent=wisp;
+for(let i=0;i<6;i++){
+const f=BABYLON.MeshBuilder.CreateSphere("wf"+i,{diameter:0.13,segments:8},scene);
+f.material=wcm;f.parent=orbit;f.isPickable=false;
+const a=i/6*Math.PI*2;
+f.position.set(Math.cos(a)*0.9,Math.sin(a*2)*0.3,Math.sin(a)*0.9);
+}
+const wtrail=new BABYLON.ParticleSystem("wtrail",200,scene);
+wtrail.particleTexture=radialTex(64,[[0,"rgba(200,235,255,1)"],[1,"rgba(160,210,255,0)"]]);
+wtrail.emitter=new BABYLON.Vector3(0,7,0);
+wtrail.minEmitBox=new BABYLON.Vector3(-0.08,-0.08,-0.08);wtrail.maxEmitBox=new BABYLON.Vector3(0.08,0.08,0.08);
+wtrail.color1=new BABYLON.Color4(0.75,0.9,1,0.7);wtrail.color2=new BABYLON.Color4(0.5,0.75,1,0.4);
+wtrail.colorDead=new BABYLON.Color4(0.3,0.5,0.9,0);
+wtrail.minSize=0.08;wtrail.maxSize=0.3;wtrail.minLifeTime=1.2;wtrail.maxLifeTime=2.4;
+wtrail.emitRate=40;wtrail.blendMode=BABYLON.ParticleSystem.BLENDMODE_ADD;
+wtrail.direction1=new BABYLON.Vector3(-0.05,0.02,-0.05);wtrail.direction2=new BABYLON.Vector3(0.05,0.1,0.05);
+wtrail.minEmitPower=0.05;wtrail.maxEmitPower=0.2;wtrail.updateSpeed=0.01;
+wtrail.start();
+
 let t=0;
 engine.runRenderLoop(()=>{
 t+=engine.getDeltaTime()/1000;
 shafts.forEach(s=>{s.rotation.y=Math.atan2(cam.position.x-s.position.x,cam.position.z-s.position.z);});
+wisp.position.set(Math.sin(t*0.13)*9,6.5+Math.sin(t*0.21)*2.5,Math.cos(t*0.1)*9);
+wtrail.emitter=wisp.position;
+orbit.rotation.y=t*1.4;orbit.rotation.z=Math.sin(t*0.5)*0.4;
+wcore.scaling.setAll(1+Math.sin(t*3)*0.08);
 fogs.forEach(f=>{
 f.m.position.set(Math.sin(t*0.05+f.ph)*22,f.y+Math.sin(t*0.11+f.ph)*1.2,Math.cos(t*0.04+f.ph)*22);
 f.m.rotation.y=Math.atan2(cam.position.x-f.m.position.x,cam.position.z-f.m.position.z);

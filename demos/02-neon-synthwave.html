@@ -92,6 +92,35 @@ starGeo.setAttribute('position',new THREE.BufferAttribute(sp,3));
 const stars=new THREE.Points(starGeo,new THREE.PointsMaterial({color:0xbfd4ff,size:1.1,sizeAttenuation:false,fog:false,transparent:true,opacity:0.85}));
 scene.add(stars);
 
+const speeder=new THREE.Group();
+const hullGeo=new THREE.CapsuleGeometry(0.32,2.2,6,14);
+hullGeo.rotateX(Math.PI/2);
+const hull=new THREE.Mesh(hullGeo,new THREE.MeshBasicMaterial({color:0x140428}));
+speeder.add(hull);
+const hullEdges=new THREE.LineSegments(new THREE.EdgesGeometry(hullGeo,18),new THREE.LineBasicMaterial({color:0x2bd9ff,transparent:true,opacity:0.9}));
+speeder.add(hullEdges);
+const canopy=new THREE.Mesh(new THREE.SphereGeometry(0.3,12,10),new THREE.MeshBasicMaterial({color:0x140428}));
+canopy.position.set(0,0.28,0.2);canopy.scale.set(0.8,0.6,1.2);speeder.add(canopy);
+const canopyE=new THREE.LineSegments(new THREE.EdgesGeometry(canopy.geometry,20),new THREE.LineBasicMaterial({color:0xff2ea6,transparent:true,opacity:0.9}));
+canopyE.position.copy(canopy.position);canopyE.scale.copy(canopy.scale);speeder.add(canopyE);
+[[-0.42],[0.42]].forEach(([fx])=>{
+const fin=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.5,0.7),new THREE.MeshBasicMaterial({color:0x140428}));
+fin.position.set(fx,0.15,-1.1);fin.rotation.x=0.5;speeder.add(fin);
+const fe=new THREE.LineSegments(new THREE.EdgesGeometry(fin.geometry),new THREE.LineBasicMaterial({color:0xff2ea6,transparent:true,opacity:0.8}));
+fe.position.copy(fin.position);fe.rotation.copy(fin.rotation);speeder.add(fe);
+});
+[[-0.18],[0.18]].forEach(([ex])=>{
+const eng=new THREE.Mesh(new THREE.CircleGeometry(0.16,20),new THREE.MeshBasicMaterial({color:0xff2ea6,transparent:true,opacity:0.95,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));
+eng.position.set(ex,0,-1.45);eng.rotation.y=Math.PI;speeder.add(eng);
+});
+scene.add(speeder);
+const trailPool=[];
+for(let i=0;i<26;i++){
+const p=new THREE.Mesh(new THREE.CircleGeometry(0.14,12),new THREE.MeshBasicMaterial({color:0xff2ea6,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+p.visible=false;scene.add(p);trailPool.push(p);
+}
+let trailIdx=0,trailTimer=0;
+
 const composer=new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene,camera));
 const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),1.25,0.75,0.0);
@@ -114,6 +143,26 @@ pos.setY(i,Math.sin(x*0.075+t*1.4)*1.6+Math.cos(z*0.06+t*1.1)*1.6+Math.sin((x+z)
 }
 pos.needsUpdate=true;
 stars.rotation.y=t*0.004;
+const sa=t*0.5;
+speeder.position.set(Math.cos(sa)*46,7+Math.sin(t*1.7)*1.6,Math.sin(sa)*46-20);
+speeder.rotation.y=-sa;
+speeder.rotation.z=0.55;
+speeder.rotation.x=Math.sin(t*1.7+1.2)*0.12;
+speeder.updateMatrixWorld();
+trailTimer+=0.016;
+if(trailTimer>0.05){
+trailTimer=0;
+const p=trailPool[trailIdx%trailPool.length];trailIdx++;
+p.position.set(0,0,-1.5).applyMatrix4(speeder.matrixWorld);
+p.visible=true;p.material.opacity=0.9;p.scale.setScalar(1);
+p.quaternion.copy(camera.quaternion);
+}
+trailPool.forEach(p=>{
+if(!p.visible)return;
+p.material.opacity-=0.02;
+p.scale.multiplyScalar(0.985);
+if(p.material.opacity<=0)p.visible=false;
+});
 controls.update();
 composer.render();
 });
