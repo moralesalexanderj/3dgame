@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>2040 — Synthwave × Toon Runner</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#07020f;font-family:system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#c{width:100%;height:100%;touch-action:none;outline:none;display:block}
+#hud{position:fixed;top:12px;left:0;right:0;text-align:center;color:#ffe9f7;text-shadow:0 0 12px rgba(255,46,166,.9),0 1px 3px #000;pointer-events:none;z-index:3}
+#hud .t{font-size:13px;letter-spacing:6px;opacity:.8}
+#hud .s{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+#hud .b{font-size:11px;letter-spacing:2px;opacity:.6}
+#hint{position:fixed;bottom:14px;left:0;right:0;text-align:center;color:#9ff2ff;font-size:12px;letter-spacing:1px;text-shadow:0 0 8px rgba(0,229,255,.7);pointer-events:none;z-index:3;opacity:.85}
+#over{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(4,0,10,.55);z-index:4;color:#fff;text-align:center}
+#over h2{margin:0;font-size:34px;letter-spacing:8px;color:#ff2ea6;text-shadow:0 0 24px rgba(255,46,166,.9)}
+#over p{margin:10px 0 4px;font-size:16px;opacity:.9}
+#over small{opacity:.6;font-size:12px;letter-spacing:2px}
+</style>
+<script src="https://cdn.babylonjs.com/babylon.js"></script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div class="t">2 0 4 0</div><div class="s" id="score">0</div><div class="b" id="best">MEJOR 0</div></div>
+<div id="hint">← → o A/D para cambiar de carril · ESPACIO / toca para saltar</div>
+<div id="over"><h2>WASTED 2040</h2><p id="final"></p><small>TOCA PARA REINTENTAR</small></div>
+<script>
+const canvas=document.getElementById("c");
+const engine=new BABYLON.Engine(canvas,true,{stencil:false},true);
+const scene=new BABYLON.Scene(engine);
+scene.clearColor=new BABYLON.Color4(0.028,0.008,0.055,1);
+const FOG=new BABYLON.Color3(0.30,0.07,0.24);
+scene.fogMode=BABYLON.Scene.FOGMODE_EXP2;
+scene.fogDensity=0.012;
+scene.fogColor=FOG;
+
+const cam=new BABYLON.FreeCamera("cam",new BABYLON.Vector3(0,4.2,8.5),scene);
+cam.fov=0.95;cam.minZ=0.1;cam.maxZ=600;
+const camTarget=new BABYLON.Vector3(0,1.6,-6);
+cam.setTarget(camTarget);
+
+const hemi=new BABYLON.HemisphericLight("h",new BABYLON.Vector3(0.15,1,0.2),scene);
+hemi.intensity=0.45;hemi.diffuse=new BABYLON.Color3(0.55,0.4,0.75);hemi.groundColor=new BABYLON.Color3(0.18,0.05,0.22);
+const key=new BABYLON.DirectionalLight("d",new BABYLON.Vector3(0.4,-1,0.35),scene);
+key.intensity=0.5;key.diffuse=new BABYLON.Color3(1,0.75,0.9);
+
+const celMats=[];
+function celMat(hex){
+const m=new BABYLON.ShaderMaterial("cel"+hex,scene,{
+vertexSource:`precision highp float;attribute vec3 position;attribute vec3 normal;uniform mat4 world;uniform mat4 worldViewProjection;varying vec3 vN;varying vec3 vWP;
+void main(){vec4 wp=world*vec4(position,1.0);vWP=wp.xyz;vN=normalize((world*vec4(normal,0.0)).xyz);gl_Position=worldViewProjection*vec4(position,1.0);}`,
+fragmentSource:`precision highp float;varying vec3 vN;varying vec3 vWP;uniform vec3 uColor;uniform vec3 uLight;uniform vec3 uCam;uniform vec3 uFog;uniform float uFogD;
+void main(){
+vec3 N=normalize(vN);vec3 L=normalize(uLight);
+float d=dot(N,L)*0.5+0.5;
+float band=step(0.5,d)*0.38+step(0.8,d)*0.4;
+vec3 col=uColor*(0.42+band*0.85);
+vec3 V=normalize(uCam-vWP);
+float rim=pow(1.0-max(dot(N,V),0.0),3.0);
+col+=vec3(0.4,0.85,1.0)*rim*0.3;
+float fd=distance(vWP,uCam)*uFogD;
+col=mix(col,uFog,1.0-exp(-fd*fd));
+gl_FragColor=vec4(col,1.0);}`
+},{attributes:["position","normal"],uniforms:["world","worldViewProjection","uColor","uLight","uCam","uFog","uFogD"]});
+m.setColor3("uColor",BABYLON.Color3.FromHexString(hex));
+m.setVector3("uLight",key.direction.scale(-1));
+m.setColor3("uFog",FOG);
+m.setFloat("uFogD",scene.fogDensity);
+celMats.push(m);
+return m;
+}
+
+const skyMat=new BABYLON.ShaderMaterial("sky",scene,{
+vertexSource:`precision highp float;attribute vec3 position;uniform mat4 worldViewProjection;varying vec3 vP;void main(){vP=position;gl_Position=worldViewProjection*vec4(position,1.0);}`,
+fragmentSource:`precision highp float;varying vec3 vP;
+void main(){
+float h=normalize(vP).y;
+vec3 top=vec3(0.045,0.02,0.12);
+vec3 mid=vec3(0.30,0.07,0.24);
+vec3 bot=vec3(0.10,0.02,0.10);
+vec3 c=h>0.0?mix(mid,top,pow(min(h,1.0),0.55)):mix(mid,bot,pow(min(-h,1.0),0.7));
+gl_FragColor=vec4(c,1.0);}`
+},{attributes:["position"],uniforms:["worldViewProjection"]});
+skyMat.backFaceCulling=false;skyMat.disableDepthWrite=true;
+const sky=BABYLON.MeshBuilder.CreateSphere("sky",{diameter:520,sideOrientation:BABYLON.Mesh.BACKSIDE},scene);
+sky.material=skyMat;sky.isPickable=false;sky.infiniteDistance=true;
+
+const sunMat=new BABYLON.ShaderMaterial("sun",scene,{
+vertexSource:`precision highp float;attribute vec3 position;attribute vec2 uv;uniform mat4 worldViewProjection;varying vec2 vUv;void main(){vUv=uv;gl_Position=worldViewProjection*vec4(position,1.0);}`,
+fragmentSource:`precision highp float;varying vec2 vUv;uniform float uTime;
+void main(){
+float y=vUv.y;
+vec3 col=mix(vec3(1.0,0.85,0.25),vec3(1.0,0.12,0.5),y);
+if(y<0.52){float s=step(0.42,fract(y*22.0+uTime*0.35));col*=mix(0.15,1.0,s);}
+gl_FragColor=vec4(col,1.0);}`
+},{attributes:["position","uv"],uniforms:["worldViewProjection","uTime"]});
+const sun=BABYLON.MeshBuilder.CreatePlane("sunM",{width:64,height:64},scene);
+sun.position.set(0,17,-240);sun.material=sunMat;sun.isPickable=false;
+
+const gridMat=new BABYLON.ShaderMaterial("grid",scene,{
+vertexSource:`precision highp float;attribute vec3 position;uniform mat4 world;uniform mat4 worldViewProjection;varying vec3 vWP;void main(){vec4 wp=world*vec4(position,1.0);vWP=wp.xyz;gl_Position=worldViewProjection*vec4(position,1.0);}`,
+fragmentSource:`precision highp float;varying vec3 vWP;uniform float uScroll;uniform vec3 uCamPos;uniform vec3 uFog;
+void main(){
+vec2 p=vec2(vWP.x,vWP.z+uScroll);
+vec2 f=fract(p*0.5);
+vec2 dl=min(f,1.0-f);
+float gx=1.0-smoothstep(0.0,0.05,dl.x);
+float gz=1.0-smoothstep(0.0,0.05,dl.y);
+float line=max(gx,gz);
+vec3 pink=vec3(1.0,0.18,0.65);
+vec3 cyan=vec3(0.15,0.9,1.0);
+vec3 col=mix(pink,cyan,smoothstep(-30.0,30.0,vWP.x));
+float d=distance(vWP,uCamPos);
+float fade=exp(-d*0.02);
+vec3 c=mix(uFog,col*1.7,line*fade);
+c+=col*0.06*fade;
+gl_FragColor=vec4(c,1.0);}`
+},{attributes:["position"],uniforms:["world","worldViewProjection","uScroll","uCamPos","uFog"]});
+gridMat.setColor3("uFog",FOG);gridMat.backFaceCulling=false;
+const grid=BABYLON.MeshBuilder.CreateGround("grid",{width:220,height:420,subdivisions:1},scene);
+grid.position.z=-190;grid.material=gridMat;grid.isPickable=false;
+
+function ridge(z,h0,amp,color,seed){
+const pts=[];let x=-260;
+while(x<=260){
+const y=h0+Math.abs(Math.sin(x*0.045+seed))*amp+Math.abs(Math.sin(x*0.011+seed*2))*amp*1.7;
+pts.push(new BABYLON.Vector3(x,y,z));x+=8;
+}
+const l=BABYLON.MeshBuilder.CreateLines("r"+seed,{points},scene);
+l.color=color;l.isPickable=false;return l;
+}
+ridge(-230,2,26,new BABYLON.Color3(0.55,0.12,0.55),1.7);
+ridge(-200,1,16,new BABYLON.Color3(0.15,0.6,0.8),4.2);
+
+function windowsTex(){
+const dt=new BABYLON.DynamicTexture("wt",{width:128,height:256},scene,false);
+const ctx=dt.getContext();
+ctx.fillStyle="#05020a";ctx.fillRect(0,0,128,256);
+const cols=["#ff2ea6","#19d3ff","#ffd166","#7a5cff"];
+for(let y=6;y<250;y+=10)for(let x=6;x<122;x+=10){
+if(Math.random()<0.32){
+ctx.fillStyle=Math.random()<0.75?cols[Math.floor(Math.random()*cols.length)]:"#231028";
+ctx.fillRect(x,y,5,6);
+}
+}
+dt.update();return dt;
+}
+const bMat=new BABYLON.StandardMaterial("bm",scene);
+bMat.diffuseColor=new BABYLON.Color3(0.01,0.005,0.02);
+bMat.specularColor=new BABYLON.Color3(0,0,0);
+bMat.emissiveTexture=windowsTex();
+bMat.emissiveColor=new BABYLON.Color3(0.9,0.9,0.9);
+const buildings=[];
+for(let i=0;i<26;i++){
+const w=3+Math.random()*4,h=10+Math.random()*26,d=3+Math.random()*3;
+const b=BABYLON.MeshBuilder.CreateBox("bl",{width:w,height:h,depth:d},scene);
+const side=Math.random()<0.5?-1:1;
+b.position.set(side*(11+Math.random()*26),h/2-1,-30-Math.random()*180);
+b.material=bMat;b.isPickable=false;
+buildings.push(b);
+}
+
+function outline(m,w){
+m.renderOutline=true;m.outlineWidth=w||0.05;
+m.outlineColor=new BABYLON.Color3(0.02,0.0,0.06);
+m.isPickable=false;return m;
+}
+
+const player=new BABYLON.TransformNode("player",scene);
+const body=BABYLON.MeshBuilder.CreateCapsule("body",{height:0.95,radius:0.34},scene);
+body.position.y=1.05;body.material=celMat("#ff2ea6");body.parent=player;outline(body);
+const head=BABYLON.MeshBuilder.CreateSphere("head",{diameter:0.62,segments:16},scene);
+head.position.y=1.88;head.material=celMat("#fdfdfd");head.parent=player;outline(head);
+const visor=BABYLON.MeshBuilder.CreateBox("vis",{width:0.42,height:0.16,depth:0.16},scene);
+visor.position.set(0,1.92,0.27);visor.material=celMat("#0af2ff");visor.parent=player;outline(visor);
+const armL=BABYLON.MeshBuilder.CreateCapsule("al",{height:0.6,radius:0.11},scene);
+armL.position.set(-0.44,1.15,0);armL.material=celMat("#ffd166");armL.parent=player;outline(armL);
+const armR=armL.clone("ar");armR.position.x=0.44;armR.parent=player;outline(armR);
+const legL=BABYLON.MeshBuilder.CreateCapsule("ll",{height:0.6,radius:0.12},scene);
+legL.position.set(-0.18,0.42,0);legL.material=celMat("#22333b");legL.parent=player;outline(legL);
+const legR=legL.clone("lr");legR.position.x=0.18;legR.parent=player;outline(legR);
+
+function softTex(rgb){
+const dt=new BABYLON.DynamicTexture("pt",{width:64,height:64},scene,false);
+const ctx=dt.getContext();
+const g=ctx.createRadialGradient(32,32,0,32,32,32);
+g.addColorStop(0,"rgba("+rgb+",1)");g.addColorStop(0.5,"rgba("+rgb+",0.55)");g.addColorStop(1,"rgba("+rgb+",0)");
+ctx.fillStyle=g;ctx.fillRect(0,0,64,64);dt.update();dt.hasAlpha=true;return dt;
+}
+const trail=new BABYLON.ParticleSystem("trail",600,scene);
+trail.particleTexture=softTex("255,80,190");
+trail.emitter=new BABYLON.Vector3(0,0.15,0);
+trail.minEmitBox=new BABYLON.Vector3(-0.3,-0.1,-0.2);trail.maxEmitBox=new BABYLON.Vector3(0.3,0.1,0.2);
+trail.color1=new BABYLON.Color4(1,0.25,0.68,0.8);trail.color2=new BABYLON.Color4(0.2,0.85,1,0.6);
+trail.colorDead=new BABYLON.Color4(0.4,0.1,0.5,0);
+trail.minSize=0.06;trail.maxSize=0.22;trail.minLifeTime=0.25;trail.maxLifeTime=0.6;
+trail.emitRate=0;trail.blendMode=BABYLON.ParticleSystem.BLENDMODE_ADD;
+trail.direction1=new BABYLON.Vector3(-0.3,0.4,0.5);trail.direction2=new BABYLON.Vector3(0.3,0.8,1.5);
+trail.minEmitPower=0.3;trail.maxEmitPower=1.2;trail.updateSpeed=0.014;
+trail.start();
+
+const burst=new BABYLON.ParticleSystem("burst",300,scene);
+burst.particleTexture=softTex("255,220,120");
+burst.emitter=new BABYLON.Vector3(0,0.3,0);
+burst.minEmitBox=new BABYLON.Vector3(-0.4,-0.1,-0.4);burst.maxEmitBox=new BABYLON.Vector3(0.4,0.2,0.4);
+burst.color1=new BABYLON.Color4(1,0.85,0.35,1);burst.color2=new BABYLON.Color4(0.2,0.9,1,0.9);
+burst.colorDead=new BABYLON.Color4(1,0.2,0.5,0);
+burst.minSize=0.12;burst.maxSize=0.4;burst.minLifeTime=0.35;burst.maxLifeTime=0.85;
+burst.emitRate=0;burst.blendMode=BABYLON.ParticleSystem.BLENDMODE_ADD;
+burst.direction1=new BABYLON.Vector3(-3,2,-3);burst.direction2=new BABYLON.Vector3(3,7,3);
+burst.gravity=new BABYLON.Vector3(0,-14,0);burst.updateSpeed=0.016;
+
+const crashFx=new BABYLON.ParticleSystem("crash",400,scene);
+crashFx.particleTexture=softTex("255,60,120");
+crashFx.emitter=new BABYLON.Vector3(0,1,0);
+crashFx.minEmitBox=new BABYLON.Vector3(-0.5,0,-0.5);crashFx.maxEmitBox=new BABYLON.Vector3(0.5,1.5,0.5);
+crashFx.color1=new BABYLON.Color4(1,0.18,0.65,1);crashFx.color2=new BABYLON.Color4(0.15,0.9,1,0.9);
+crashFx.colorDead=new BABYLON.Color4(0.2,0,0.3,0);
+crashFx.minSize=0.2;crashFx.maxSize=0.7;crashFx.minLifeTime=0.5;crashFx.maxLifeTime=1.2;
+crashFx.emitRate=0;crashFx.blendMode=BABYLON.ParticleSystem.BLENDMODE_ADD;
+crashFx.direction1=new BABYLON.Vector3(-6,1,-6);crashFx.direction2=new BABYLON.Vector3(6,9,6);
+crashFx.gravity=new BABYLON.Vector3(0,-16,0);crashFx.updateSpeed=0.016;
+
+const shadow=BABYLON.MeshBuilder.CreateDisc("sh",{radius:0.8,tessellation:24},scene);
+shadow.rotation.x=Math.PI/2;shadow.position.y=0.03;
+const shm=new BABYLON.StandardMaterial("shm",scene);
+shm.diffuseColor=new BABYLON.Color3(0,0,0);shm.alpha=0.3;shm.disableLighting=true;
+shadow.material=shm;shadow.isPickable=false;
+
+const obstacles=[];
+const lowMat=celMat("#19d3ff"),highMat=celMat("#ffd166");
+function laneX(l){return (l-1)*2.6;}
+function addObstacle(lane,z,w,d,mat,h){
+const m=BABYLON.MeshBuilder.CreateBox("ob",{width:w,height:h*2,depth:d},scene);
+m.position.set(laneX(lane),h,z);m.material=mat;
+outline(m,0.04);
+const glow=BABYLON.MeshBuilder.CreatePlane("obg",{width:w*1.04,height:0.14},scene);
+glow.position.set(laneX(lane),h*2-0.06,z);
+const gmt=new BABYLON.StandardMaterial("gmt",scene);
+gmt.emissiveColor=new BABYLON.Color3(1,0.3,0.8);gmt.disableLighting=true;gmt.diffuseColor=new BABYLON.Color3(0,0,0);
+glow.material=gmt;glow.isPickable=false;
+obstacles.push({m,glow,lane,type:h>1?"high":"low",h});
+}
+function spawnObstacle(){
+const z=-150;
+const r=Math.random();
+const free=Math.floor(Math.random()*3);
+const lanes=[0,1,2].filter(l=>l!==free);
+if(r<0.45){
+const l=lanes[Math.floor(Math.random()*lanes.length)];
+addObstacle(l,z,0.8,0.8,lowMat,0.55);
+}else if(r<0.8){
+lanes.forEach(l=>addObstacle(l,z,0.8,0.8,lowMat,0.55));
+}else{
+const l=lanes[Math.floor(Math.random()*lanes.length)];
+addObstacle(l,z,3.4,0.7,highMat,1.8);
+}
+}
+
+let lane=1,px=0,py=0,vy=0,grounded=true,squash=0;
+let speed=16,score=0,runPhase=0,nextSpawn=40,scroll=0;
+let dead=false,deadTimer=0,blink=0;
+let best=Number(localStorage.getItem("best2040")||0);
+document.getElementById("best").textContent="MEJOR "+best;
+
+function resetRun(){
+obstacles.forEach(o=>{o.m.dispose();o.glow.material.dispose();o.glow.dispose();});
+obstacles.length=0;
+speed=16;score=0;lane=1;px=0;py=0;vy=0;grounded=true;dead=false;blink=0;
+player.setEnabled(true);document.getElementById("over").style.display="none";
+}
+function crash(){
+if(dead)return;
+dead=true;deadTimer=0;blink=0;
+crashFx.emitter=new BABYLON.Vector3(px,1,0);
+crashFx.manualEmitCount=160;
+if(score>best){best=Math.floor(score);localStorage.setItem("best2040",best);document.getElementById("best").textContent="MEJOR "+best;}
+document.getElementById("final").textContent="PUNTOS "+Math.floor(score);
+setTimeout(()=>{document.getElementById("over").style.display="flex";player.setEnabled(false);},60);
+}
+
+function jump(){
+if(dead||!grounded)return;
+grounded=false;vy=9.4;
+burst.emitter=new BABYLON.Vector3(px,0.15,0);
+burst.manualEmitCount=26;
+}
+function moveLane(dir){
+if(dead)return;
+lane=Math.max(0,Math.min(2,lane+dir));
+burst.emitter=new BABYLON.Vector3(px,0.5,0);
+burst.manualEmitCount=10;
+}
+addEventListener("keydown",(e)=>{
+if(e.repeat)return;
+if(e.code==="Space"||e.code==="ArrowUp"||e.code==="KeyW"){if(dead){resetRun();}else jump();e.preventDefault();}
+if(e.code==="ArrowLeft"||e.code==="KeyA")moveLane(-1);
+if(e.code==="ArrowRight"||e.code==="KeyD")moveLane(1);
+});
+let ptrX=0,ptrY=0,ptrT=0;
+canvas.addEventListener("pointerdown",(e)=>{ptrX=e.clientX;ptrY=e.clientY;ptrT=performance.now();});
+canvas.addEventListener("pointerup",(e)=>{
+const dx=e.clientX-ptrX,dy=e.clientY-ptrY,dt=performance.now()-ptrT;
+if(dead){if(dt<600&&Math.hypot(dx,dy)<40)resetRun();return;}
+if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy))moveLane(dx>0?1:-1);
+else if(dt<400)jump();
+});
+
+let t=0,last=performance.now();
+engine.runRenderLoop(()=>{
+const now=performance.now();
+const dt=Math.min(0.05,(now-last)/1000);last=now;t+=dt;
+sunMat.setFloat("uTime",t);
+celMats.forEach(m=>m.setVector3("uCam",cam.position));
+gridMat.setVector3("uCamPos",cam.position);
+
+if(!dead){
+speed=Math.min(40,16+score*0.012);
+score+=speed*dt;
+scroll+=speed*dt;
+gridMat.setFloat("uScroll",scroll);
+runPhase+=speed*dt*0.55;
+
+if(grounded&&score>nextSpawn){spawnObstacle();nextSpawn=score+16+Math.random()*22;}
+
+for(let i=obstacles.length-1;i>=0;i--){
+const o=obstacles[i];
+o.m.position.z+=speed*dt;o.glow.position.z=o.m.position.z;
+if(o.m.position.z>12){
+o.m.dispose();o.glow.dispose();o.glow.material.dispose();
+obstacles.splice(i,1);continue;
+}
+if(Math.abs(o.m.position.z)<0.95&&Math.abs(laneX(o.lane)-px)<1.55){
+if(o.type==="low"&&py>0.95)continue;
+crash();
+}
+}
+
+const targetX=laneX(lane);
+px+=(targetX-px)*Math.min(1,dt*11);
+if(!grounded){
+vy-=25*dt;py+=vy*dt;
+if(py<=0){py=0;grounded=true;squash=1;burst.emitter=new BABYLON.Vector3(px,0.1,0);burst.manualEmitCount=22;}
+}
+squash=Math.max(0,squash-dt*4.5);
+
+player.position.x=px;player.position.y=py;
+const sq=squash*0.3;
+player.scaling.set(1+sq,1-sq,1+sq);
+player.rotation.z=(targetX-px)*-0.16;
+const bob=grounded?Math.abs(Math.sin(runPhase))*0.1:0;
+body.position.y=1.05+bob;head.position.y=1.88+bob;visor.position.y=1.92+bob;
+armL.rotation.x=Math.sin(runPhase)*0.9;armR.rotation.x=-Math.sin(runPhase)*0.9;
+legL.rotation.x=-Math.sin(runPhase)*0.8;legR.rotation.x=Math.sin(runPhase)*0.8;
+
+trail.emitter=new BABYLON.Vector3(px,0.25,0.3);
+trail.emitRate=grounded?speed*3.2:speed*1.2;
+buildings.forEach(b=>{
+b.position.z+=speed*dt*0.8;
+if(b.position.z>30)b.position.z-=240;
+});
+shadow.position.set(px,0.03,0);
+const ss=1/(1+py*0.6);shadow.scaling.set(ss,ss,1);shm.alpha=0.32*ss;
+
+document.getElementById("score").textContent=Math.floor(score);
+}else{
+deadTimer+=dt;
+if(deadTimer<1.1){
+blink+=dt;
+player.setEnabled(Math.floor(blink*10)%2===0);
+}else{
+player.setEnabled(false);
+}
+trail.emitRate=0;
+}
+
+const camPos=new BABYLON.Vector3(px*0.55,4.3+py*0.35,8.5);
+cam.position=BABYLON.Vector3.Lerp(cam.position,camPos,Math.min(1,dt*5));
+camTarget.x+=(px*0.8-camTarget.x)*Math.min(1,dt*5);
+camTarget.y+=(1.6+py*0.5-camTarget.y)*Math.min(1,dt*5);
+cam.setTarget(camTarget);
+
+scene.render();
+});
+window.addEventListener("resize",()=>engine.resize());
+</script>
+</body>
+</html>

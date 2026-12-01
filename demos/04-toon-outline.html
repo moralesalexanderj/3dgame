@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Opción 4 — Toon outline + juice</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#aee3f5;font-family:system-ui,sans-serif}
+#c{width:100%;height:100%;touch-action:none;outline:none;display:block}
+.hud{position:fixed;top:14px;left:16px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.45);pointer-events:none;z-index:2}
+.hud h1{margin:0;font-size:17px;font-weight:700;letter-spacing:.4px}
+.hud p{margin:2px 0 0;font-size:12px;opacity:.85}
+</style>
+<script src="https://cdn.babylonjs.com/babylon.js"></script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud"><h1>4 · Toon + outline (estilo Hi-Fi Rush / BotW)</h1><p>Cel shading 2 bandas + outline · toca la escena para el salto</p></div>
+<script>
+const canvas=document.getElementById("c");
+const engine=new BABYLON.Engine(canvas,true,{stencil:false},true);
+const scene=new BABYLON.Scene(engine);
+scene.clearColor=new BABYLON.Color4(0.05,0.05,0.08,1);
+
+const cam=new BABYLON.ArcRotateCamera("cam",-Math.PI/2,1.15,16,new BABYLON.Vector3(0,2,0),scene);
+cam.attachControl(canvas,true);
+cam.lowerRadiusLimit=7;cam.upperRadiusLimit=30;cam.upperBetaLimit=1.5;
+cam.useAutoRotationBehavior=true;cam.autoRotationBehavior.idleRotationSpeed=0.08;
+cam.wheelDeltaPercentage=0.01;cam.pinchDeltaPercentage=0.01;
+
+const lightDir=new BABYLON.Vector3(-0.45,-1,-0.3).normalize();
+const celMats=[];
+function celMat(hex){
+const m=new BABYLON.ShaderMaterial("cel"+hex,scene,{
+vertexSource:`precision highp float;attribute vec3 position;attribute vec3 normal;uniform mat4 world;uniform mat4 worldViewProjection;varying vec3 vN;varying vec3 vWP;void main(){vec4 wp=world*vec4(position,1.0);vWP=wp.xyz;vN=normalize((world*vec4(normal,0.0)).xyz);gl_Position=worldViewProjection*vec4(position,1.0);}`,
+fragmentSource:`precision highp float;varying vec3 vN;varying vec3 vWP;uniform vec3 uColor;uniform vec3 uLight;uniform vec3 uCam;
+void main(){
+vec3 N=normalize(vN);vec3 L=normalize(uLight);
+float d=dot(N,L)*0.5+0.5;
+float band=step(0.5,d)*0.38+step(0.8,d)*0.4;
+vec3 col=uColor*(0.45+band*0.75);
+vec3 V=normalize(uCam-vWP);
+float rim=pow(1.0-max(dot(N,V),0.0),3.0);
+col+=vec3(1.0,0.95,0.82)*rim*0.28;
+gl_FragColor=vec4(col,1.0);}`
+},{attributes:["position","normal"],uniforms:["world","worldViewProjection","uColor","uLight","uCam"]});
+m.setColor3("uColor",BABYLON.Color3.FromHexString(hex));
+m.setVector3("uLight",lightDir.scale(-1));
+celMats.push(m);
+return m;
+}
+
+const skyMat=new BABYLON.ShaderMaterial("sky",scene,{
+vertexSource:`precision highp float;attribute vec3 position;uniform mat4 worldViewProjection;varying vec3 vP;void main(){vP=position;gl_Position=worldViewProjection*vec4(position,1.0);}`,
+fragmentSource:`precision highp float;varying vec3 vP;void main(){float h=normalize(vP).y;vec3 top=vec3(0.25,0.55,0.88);vec3 mid=vec3(0.72,0.86,0.96);vec3 bot=vec3(0.98,0.90,0.75);vec3 c=h>0.0?mix(mid,top,pow(min(h,1.0),0.55)):mix(mid,bot,pow(min(-h,1.0),0.7));gl_FragColor=vec4(c,1.0);}`
+},{attributes:["position"],uniforms:["worldViewProjection"]});
+skyMat.backFaceCulling=false;skyMat.disableDepthWrite=true;
+const sky=BABYLON.MeshBuilder.CreateSphere("sky",{diameter:300,sideOrientation:BABYLON.Mesh.BACKSIDE},scene);
+sky.material=skyMat;sky.isPickable=false;sky.infiniteDistance=true;
+
+const ground=BABYLON.MeshBuilder.CreateCylinder("g",{height:0.6,diameter:46,tessellation:48},scene);
+ground.position.y=-0.3;ground.material=celMat("#6fc25a");
+const ring=BABYLON.MeshBuilder.CreateTorus("r",{diameter:20,thickness:0.35,tessellation:48},scene);
+ring.position.y=0.05;ring.scaling.y=0.4;ring.material=celMat("#f2e29b");
+
+function outline(m){m.renderOutline=true;m.outlineWidth=0.045;m.outlineColor=new BABYLON.Color3(0.07,0.06,0.12);m.isPickable=false;return m;}
+function tree(x,z,s){
+const tr=BABYLON.MeshBuilder.CreateCylinder("t",{height:1.8*s,diameter:0.4*s,tessellation:7},scene);
+tr.position.set(x,0.9*s,z);tr.material=celMat("#7a4a2b");
+const co=BABYLON.MeshBuilder.CreateSphere("c",{diameter:2.3*s,segments:12},scene);
+co.position.set(x,2.6*s,z);co.scaling.y=1.15;co.material=celMat(["#3f9b3f","#57b947","#2f8a43"][Math.floor(Math.random()*3)]);
+[tr,co].forEach(outline);
+}
+tree(-7,3,1.1);tree(6.5,4.5,0.9);tree(-4,-8,1.25);tree(8,-6,0.8);tree(-11,-2,0.7);
+for(let i=0;i<7;i++){
+const a=i/7*Math.PI*2+0.4;
+const r=BABYLON.MeshBuilder.CreatePolyhedron("rk",{type:1,size:0.5+Math.random()*0.5},scene);
+r.position.set(Math.cos(a)*13,0.4,Math.sin(a)*13);r.rotation.y=Math.random()*3;r.material=celMat("#9aa1ad");outline(r);
+}
+
+const hero=new BABYLON.TransformNode("hero",scene);
+const body=BABYLON.MeshBuilder.CreateCapsule("body",{height:1.1,radius:0.42},scene);
+body.position.y=0.95;body.material=celMat("#ffd166");body.parent=hero;outline(body);
+const head=BABYLON.MeshBuilder.CreateSphere("head",{diameter:0.8,segments:16},scene);
+head.position.y=1.9;head.material=celMat("#fdfdfd");head.parent=hero;outline(head);
+const visor=BABYLON.MeshBuilder.CreateBox("vis",{width:0.52,height:0.2,depth:0.18},scene);
+visor.position.set(0,1.94,0.34);visor.material=celMat("#22333b");visor.parent=hero;outline(visor);
+const armL=BABYLON.MeshBuilder.CreateCapsule("al",{height:0.7,radius:0.14},scene);
+armL.position.set(-0.55,1.1,0);armL.rotation.z=0.35;armL.material=celMat("#ffd166");armL.parent=hero;outline(armL);
+const armR=armL.clone("ar");armR.position.x=0.55;armR.rotation.z=-0.35;outline(armR);
+
+const shadow=BABYLON.MeshBuilder.CreateDisc("sh",{radius:1,tessellation:32},scene);
+shadow.rotation.x=Math.PI/2;shadow.position.y=0.04;
+const shm=new BABYLON.StandardMaterial("shm",scene);
+shm.diffuseColor=new BABYLON.Color3(0,0,0);shm.alpha=0.28;shm.disableLighting=true;
+shadow.material=shm;shadow.isPickable=false;
+
+function softTex(){
+const dt=new BABYLON.DynamicTexture("pt",{width:64,height:64},scene,false);
+const ctx=dt.getContext();
+const g=ctx.createRadialGradient(32,32,0,32,32,32);
+g.addColorStop(0,"rgba(255,255,255,1)");g.addColorStop(0.5,"rgba(255,255,255,0.6)");g.addColorStop(1,"rgba(255,255,255,0)");
+ctx.fillStyle=g;ctx.fillRect(0,0,64,64);dt.update();dt.hasAlpha=true;return dt;
+}
+const burst=new BABYLON.ParticleSystem("burst",200,scene);
+burst.particleTexture=softTex();
+burst.emitter=new BABYLON.Vector3(0,0.4,0);
+burst.minEmitBox=new BABYLON.Vector3(-0.4,0,-0.4);burst.maxEmitBox=new BABYLON.Vector3(0.4,0.3,0.4);
+burst.color1=new BABYLON.Color4(1,0.85,0.4,1);burst.color2=new BABYLON.Color4(0.4,0.9,1,1);
+burst.colorDead=new BABYLON.Color4(1,0.4,0.6,0);
+burst.minSize=0.15;burst.maxSize=0.45;burst.minLifeTime=0.4;burst.maxLifeTime=0.9;
+burst.emitRate=0;burst.blendMode=BABYLON.ParticleSystem.BLENDMODE_STANDARD;
+burst.direction1=new BABYLON.Vector3(-2,4,-2);burst.direction2=new BABYLON.Vector3(2,7,2);
+burst.gravity=new BABYLON.Vector3(0,-9,0);burst.updateSpeed=0.016;
+
+let jumpT=-1,idle=0;
+scene.onPointerObservable.add((pi)=>{
+if(pi.type===BABYLON.PointerEventTypes.POINTERTAP){
+jumpT=0;
+burst.emitter=new BABYLON.Vector3(hero.position.x,0.3,hero.position.z);
+burst.manualEmitCount=90;
+}
+});
+
+let t=0;
+engine.runRenderLoop(()=>{
+const dt=engine.getDeltaTime()/1000;t+=dt;idle+=dt;
+if(jumpT>=0){
+jumpT+=dt*1.6;
+if(jumpT>=1){jumpT=-1;hero.scaling.set(1,1,1);hero.position.y=0;}
+else{
+const s=Math.sin(Math.PI*jumpT);
+hero.position.y=s*2.2;
+hero.scaling.set(1+s*0.12,1-s*0.22,1+s*0.12);
+}
+}else{
+hero.position.y=Math.sin(idle*2.2)*0.06;
+}
+const h=Math.max(0,hero.position.y);
+shadow.position.set(hero.position.x,0.05,hero.position.z);
+const ss=1/(1+h*0.55);shadow.scaling.set(ss,ss,1);shm.alpha=0.3*ss;
+celMats.forEach(m=>m.setVector3("uCam",cam.position));
+scene.render();
+});
+window.addEventListener("resize",()=>engine.resize());
+</script>
+</body>
+</html>

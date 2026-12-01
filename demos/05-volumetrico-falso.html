@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Opción 5 — Volumétrico falso</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#04060e;font-family:system-ui,sans-serif}
+#c{width:100%;height:100%;touch-action:none;outline:none;display:block}
+.hud{position:fixed;top:14px;left:16px;color:#cfe3ff;text-shadow:0 1px 4px rgba(0,0,0,.6);pointer-events:none;z-index:2}
+.hud h1{margin:0;font-size:17px;font-weight:700;letter-spacing:.4px}
+.hud p{margin:2px 0 0;font-size:12px;opacity:.75}
+</style>
+<script src="https://cdn.babylonjs.com/babylon.js"></script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud"><h1>5 · Volumétrico falso</h1><p>God rays + niebla + polvo, sin raymarching · Babylon.js · arrastra para orbitar</p></div>
+<script>
+const canvas=document.getElementById("c");
+const engine=new BABYLON.Engine(canvas,true,{stencil:false},true);
+const scene=new BABYLON.Scene(engine);
+scene.clearColor=new BABYLON.Color4(0.012,0.02,0.05,1);
+scene.fogMode=BABYLON.Scene.FOGMODE_EXP2;
+scene.fogDensity=0.032;
+scene.fogColor=new BABYLON.Color3(0.02,0.045,0.10);
+
+const cam=new BABYLON.ArcRotateCamera("cam",-Math.PI/2.2,1.25,30,new BABYLON.Vector3(0,9,0),scene);
+cam.attachControl(canvas,true);
+cam.lowerRadiusLimit=12;cam.upperRadiusLimit=55;cam.upperBetaLimit=1.5;
+cam.useAutoRotationBehavior=true;cam.autoRotationBehavior.idleRotationSpeed=0.05;
+cam.wheelDeltaPercentage=0.01;cam.pinchDeltaPercentage=0.01;
+
+const hemi=new BABYLON.HemisphericLight("h",new BABYLON.Vector3(0,1,0),scene);
+hemi.intensity=0.25;hemi.diffuse=new BABYLON.Color3(0.35,0.5,0.8);hemi.groundColor=new BABYLON.Color3(0.05,0.06,0.1);
+const sunL=new BABYLON.DirectionalLight("d",new BABYLON.Vector3(0.35,-1,0.5),scene);
+sunL.intensity=0.55;sunL.diffuse=new BABYLON.Color3(1,0.85,0.6);
+
+function radialTex(size,stops){
+const dt=new BABYLON.DynamicTexture("t",size,scene,false);
+const ctx=dt.getContext();
+const g=ctx.createRadialGradient(size/2,size/2,0,size/2,size/2,size/2);
+stops.forEach(s=>g.addColorStop(s[0],s[1]));
+ctx.fillStyle=g;ctx.fillRect(0,0,size,size);
+dt.update();dt.hasAlpha=true;return dt;
+}
+function linearTex(stops){
+const dt=new BABYLON.DynamicTexture("t",{width:64,height:256},scene,false);
+const ctx=dt.getContext();
+const g=ctx.createLinearGradient(0,0,0,256);
+stops.forEach(s=>g.addColorStop(s[0],s[1]));
+ctx.fillStyle=g;ctx.fillRect(0,0,64,256);
+dt.update();dt.hasAlpha=true;return dt;
+}
+function glowMat(tex,mode){
+const m=new BABYLON.StandardMaterial("gm",scene);
+m.emissiveTexture=tex;m.diffuseColor=new BABYLON.Color3(0,0,0);
+m.specularColor=new BABYLON.Color3(0,0,0);
+m.disableLighting=true;m.opacityTexture=tex;
+m.alphaMode=mode;m.backFaceCulling=false;
+return m;
+}
+const glowTex=radialTex(256,[[0,"rgba(255,240,200,1)"],[0.25,"rgba(255,225,170,0.55)"],[1,"rgba(255,220,160,0)"]]);
+const shaftTex=linearTex([[0,"rgba(255,238,190,0.9)"],[0.45,"rgba(255,232,180,0.32)"],[1,"rgba(255,228,170,0)"]]);
+const fogTex=radialTex(256,[[0,"rgba(150,180,230,0.5)"],[0.6,"rgba(120,150,210,0.2)"],[1,"rgba(100,130,190,0)"]]);
+
+const ground=BABYLON.MeshBuilder.CreateGround("g",{width:130,height:130,subdivisions:24},scene);
+const gm=new BABYLON.StandardMaterial("gmat",scene);
+gm.diffuseColor=new BABYLON.Color3(0.05,0.09,0.07);gm.specularColor=new BABYLON.Color3(0,0,0);
+ground.material=gm;ground.isPickable=false;
+
+const trunkMat=new BABYLON.StandardMaterial("trm",scene);
+trunkMat.diffuseColor=new BABYLON.Color3(0.10,0.07,0.06);trunkMat.specularColor=new BABYLON.Color3(0,0,0);
+const canMat=new BABYLON.StandardMaterial("canm",scene);
+canMat.diffuseColor=new BABYLON.Color3(0.05,0.10,0.07);canMat.specularColor=new BABYLON.Color3(0,0,0);
+const shafts=[];
+for(let i=0;i<42;i++){
+const a=Math.random()*Math.PI*2,r=4+Math.random()*30;
+const x=Math.cos(a)*r,z=Math.sin(a)*r;
+const h=15+Math.random()*11;
+const tr=BABYLON.MeshBuilder.CreateCylinder("tr",{height:h,diameter:0.7+Math.random()*0.9,tessellation:7},scene);
+tr.position.set(x,h/2,z);tr.material=trunkMat;tr.convertToFlatShadedMesh();tr.isPickable=false;
+if(Math.random()<0.7){
+const can=BABYLON.MeshBuilder.CreateSphere("cn",{diameter:6+Math.random()*5,segments:7},scene);
+can.position.set(x,h+1.5,z);can.scaling.y=0.55;can.material=canMat;can.isPickable=false;
+}
+}
+for(let i=0;i<8;i++){
+const a=i/8*Math.PI*2+0.35,r=6+Math.random()*10;
+const s=BABYLON.MeshBuilder.CreatePlane("sh",{width:2+Math.random()*3,height:26},scene);
+s.position.set(Math.cos(a)*r,13,Math.sin(a)*r);
+s.rotation.z=0.12+Math.random()*0.14;
+s.material=glowMat(shaftTex,BABYLON.Engine.ALPHA_ADD);
+s.isPickable=false;shafts.push(s);
+}
+const sunM=BABYLON.MeshBuilder.CreatePlane("sun",{width:34,height:34},scene);
+sunM.position.set(14,20,22);sunM.material=glowMat(glowTex,BABYLON.Engine.ALPHA_ADD);
+sunM.billboardMode=BABYLON.Mesh.BILLBOARDMODE_ALL;sunM.isPickable=false;
+
+const fogs=[];
+for(let i=0;i<7;i++){
+const f=BABYLON.MeshBuilder.CreatePlane("fg",{width:26+Math.random()*20,height:12+Math.random()*8},scene);
+f.position.set((Math.random()-0.5)*50,3+Math.random()*7,(Math.random()-0.5)*50);
+f.material=glowMat(fogTex,BABYLON.Engine.ALPHA_COMBINE);
+f.billboardMode=BABYLON.Mesh.BILLBOARDMODE_ALL;
+f.alphaIndex=i;f.isPickable=false;
+fogs.push({m:f,ph:Math.random()*6.28,y:f.position.y});
+}
+
+const dust=new BABYLON.ParticleSystem("dust",400,scene);
+dust.particleTexture=radialTex(64,[[0,"rgba(255,240,200,1)"],[1,"rgba(255,240,200,0)"]]);
+dust.emitter=new BABYLON.Vector3(0,10,0);
+dust.minEmitBox=new BABYLON.Vector3(-14,0,-14);dust.maxEmitBox=new BABYLON.Vector3(14,14,14);
+dust.color1=new BABYLON.Color4(1,0.93,0.75,0.55);dust.color2=new BABYLON.Color4(1,0.85,0.6,0.3);
+dust.colorDead=new BABYLON.Color4(1,0.9,0.7,0);
+dust.minSize=0.04;dust.maxSize=0.16;dust.minLifeTime=5;dust.maxLifeTime=11;
+dust.emitRate=90;dust.blendMode=BABYLON.ParticleSystem.BLENDMODE_ADD;
+dust.direction1=new BABYLON.Vector3(-0.1,0.12,-0.1);dust.direction2=new BABYLON.Vector3(0.1,0.3,0.1);
+dust.minEmitPower=0.1;dust.maxEmitPower=0.4;dust.updateSpeed=0.012;
+dust.start();
+
+const flies=new BABYLON.ParticleSystem("flies",40,scene);
+flies.particleTexture=radialTex(64,[[0,"rgba(180,255,190,1)"],[0.4,"rgba(120,255,160,0.6)"],[1,"rgba(80,255,140,0)"]]);
+flies.emitter=new BABYLON.Vector3(0,4,0);
+flies.minEmitBox=new BABYLON.Vector3(-18,0,-18);flies.maxEmitBox=new BABYLON.Vector3(18,8,18);
+flies.color1=new BABYLON.Color4(0.6,1,0.7,0.9);flies.color2=new BABYLON.Color4(0.4,1,0.8,0.6);
+flies.colorDead=new BABYLON.Color4(0.3,1,0.5,0);
+flies.minSize=0.12;flies.maxSize=0.28;flies.minLifeTime=2;flies.maxLifeTime=5;
+flies.emitRate=14;flies.blendMode=BABYLON.ParticleSystem.BLENDMODE_ADD;
+flies.direction1=new BABYLON.Vector3(-0.4,0.2,-0.4);flies.direction2=new BABYLON.Vector3(0.4,0.5,0.4);
+flies.minEmitPower=0.2;flies.maxEmitPower=0.6;flies.updateSpeed=0.02;
+flies.start();
+
+let t=0;
+engine.runRenderLoop(()=>{
+t+=engine.getDeltaTime()/1000;
+shafts.forEach(s=>{s.rotation.y=Math.atan2(cam.position.x-s.position.x,cam.position.z-s.position.z);});
+fogs.forEach(f=>{
+f.m.position.set(Math.sin(t*0.05+f.ph)*22,f.y+Math.sin(t*0.11+f.ph)*1.2,Math.cos(t*0.04+f.ph)*22);
+f.m.rotation.y=Math.atan2(cam.position.x-f.m.position.x,cam.position.z-f.m.position.z);
+});
+scene.render();
+});
+window.addEventListener("resize",()=>engine.resize());
+</script>
+</body>
+</html>
