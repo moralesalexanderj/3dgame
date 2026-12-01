@@ -16,6 +16,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#07020f;font-family:sy
 #over h2{margin:0;font-size:34px;letter-spacing:8px;color:#ff2ea6;text-shadow:0 0 24px rgba(255,46,166,.9)}
 #over p{margin:10px 0 4px;font-size:16px;opacity:.9}
 #over small{opacity:.6;font-size:12px;letter-spacing:2px}
+#err{position:fixed;bottom:44px;left:8px;right:8px;display:none;color:#ff6a8a;font:12px/1.5 monospace;background:rgba(0,0,0,.75);border:1px solid rgba(255,80,120,.4);padding:8px 10px;z-index:99;white-space:pre-wrap;border-radius:6px}
 </style>
 <script src="https://cdn.babylonjs.com/babylon.js"></script>
 </head>
@@ -24,7 +25,19 @@ html,body{margin:0;height:100%;overflow:hidden;background:#07020f;font-family:sy
 <div id="hud"><div class="t">2 0 4 0</div><div class="s" id="score">0</div><div class="b" id="best">MEJOR 0</div></div>
 <div id="hint">← → o A/D para cambiar de carril · ESPACIO / toca para saltar</div>
 <div id="over"><h2>WASTED 2040</h2><p id="final"></p><small>TOCA PARA REINTENTAR</small></div>
+<div id="err"></div>
 <script>
+(function(){
+const errBox=document.getElementById("err");
+let errShown=0;
+function showErr(tag,msg){
+if(errShown++>5)return;
+errBox.style.display="block";
+errBox.textContent+=tag+": "+msg+"\n";
+}
+window.addEventListener("error",e=>showErr("ERROR",e.message+" (linea "+e.lineno+")"));
+window.addEventListener("unhandledrejection",e=>showErr("PROMISE",e.reason&&e.reason.message||String(e.reason)));
+
 const canvas=document.getElementById("c");
 const engine=new BABYLON.Engine(canvas,true,{stencil:false},true);
 const scene=new BABYLON.Scene(engine);
@@ -126,7 +139,7 @@ while(x<=260){
 const y=h0+Math.abs(Math.sin(x*0.045+seed))*amp+Math.abs(Math.sin(x*0.011+seed*2))*amp*1.7;
 pts.push(new BABYLON.Vector3(x,y,z));x+=8;
 }
-const l=BABYLON.MeshBuilder.CreateLines("r"+seed,{points},scene);
+const l=BABYLON.MeshBuilder.CreateLines("r"+seed,{points:pts},scene);
 l.color=color;l.isPickable=false;return l;
 }
 ridge(-230,2,26,new BABYLON.Color3(0.55,0.12,0.55),1.7);
@@ -175,10 +188,12 @@ const visor=BABYLON.MeshBuilder.CreateBox("vis",{width:0.42,height:0.16,depth:0.
 visor.position.set(0,1.92,0.27);visor.material=celMat("#0af2ff");visor.parent=player;outline(visor);
 const armL=BABYLON.MeshBuilder.CreateCapsule("al",{height:0.6,radius:0.11},scene);
 armL.position.set(-0.44,1.15,0);armL.material=celMat("#ffd166");armL.parent=player;outline(armL);
-const armR=armL.clone("ar");armR.position.x=0.44;armR.parent=player;outline(armR);
+const armR=BABYLON.MeshBuilder.CreateCapsule("ar",{height:0.6,radius:0.11},scene);
+armR.position.set(0.44,1.15,0);armR.material=armL.material;armR.parent=player;outline(armR);
 const legL=BABYLON.MeshBuilder.CreateCapsule("ll",{height:0.6,radius:0.12},scene);
 legL.position.set(-0.18,0.42,0);legL.material=celMat("#22333b");legL.parent=player;outline(legL);
-const legR=legL.clone("lr");legR.position.x=0.18;legR.parent=player;outline(legR);
+const legR=BABYLON.MeshBuilder.CreateCapsule("lr",{height:0.6,radius:0.12},scene);
+legR.position.set(0.18,0.42,0);legR.material=legL.material;legR.parent=player;outline(legR);
 
 function softTex(rgb){
 const dt=new BABYLON.DynamicTexture("pt",{width:64,height:64},scene,false);
@@ -230,16 +245,16 @@ shadow.material=shm;shadow.isPickable=false;
 const obstacles=[];
 const lowMat=celMat("#19d3ff"),highMat=celMat("#ffd166");
 function laneX(l){return (l-1)*2.6;}
-function addObstacle(lane,z,w,d,mat,h){
+function addObstacle(ln,z,w,d,mat,h){
 const m=BABYLON.MeshBuilder.CreateBox("ob",{width:w,height:h*2,depth:d},scene);
-m.position.set(laneX(lane),h,z);m.material=mat;
+m.position.set(laneX(ln),h,z);m.material=mat;
 outline(m,0.04);
 const glow=BABYLON.MeshBuilder.CreatePlane("obg",{width:w*1.04,height:0.14},scene);
-glow.position.set(laneX(lane),h*2-0.06,z);
+glow.position.set(laneX(ln),h*2-0.06,z);
 const gmt=new BABYLON.StandardMaterial("gmt",scene);
 gmt.emissiveColor=new BABYLON.Color3(1,0.3,0.8);gmt.disableLighting=true;gmt.diffuseColor=new BABYLON.Color3(0,0,0);
 glow.material=gmt;glow.isPickable=false;
-obstacles.push({m,glow,lane,type:h>1?"high":"low",h});
+obstacles.push({m,glow,lane:ln,type:h>1?"high":"low",h});
 }
 function spawnObstacle(){
 const z=-150;
@@ -247,26 +262,26 @@ const r=Math.random();
 const free=Math.floor(Math.random()*3);
 const lanes=[0,1,2].filter(l=>l!==free);
 if(r<0.45){
-const l=lanes[Math.floor(Math.random()*lanes.length)];
-addObstacle(l,z,0.8,0.8,lowMat,0.55);
+addObstacle(lanes[Math.floor(Math.random()*lanes.length)],z,0.8,0.8,lowMat,0.55);
 }else if(r<0.8){
 lanes.forEach(l=>addObstacle(l,z,0.8,0.8,lowMat,0.55));
 }else{
-const l=lanes[Math.floor(Math.random()*lanes.length)];
-addObstacle(l,z,3.4,0.7,highMat,1.8);
+addObstacle(lanes[Math.floor(Math.random()*lanes.length)],z,3.4,0.7,highMat,1.8);
 }
 }
 
 let lane=1,px=0,py=0,vy=0,grounded=true,squash=0;
 let speed=16,score=0,runPhase=0,nextSpawn=40,scroll=0;
 let dead=false,deadTimer=0,blink=0;
-let best=Number(localStorage.getItem("best2040")||0);
+let best=0;
+try{best=Number(localStorage.getItem("best2040")||0);}catch(e){}
 document.getElementById("best").textContent="MEJOR "+best;
+function saveBest(){try{localStorage.setItem("best2040",best);}catch(e){}}
 
 function resetRun(){
 obstacles.forEach(o=>{o.m.dispose();o.glow.material.dispose();o.glow.dispose();});
 obstacles.length=0;
-speed=16;score=0;lane=1;px=0;py=0;vy=0;grounded=true;dead=false;blink=0;
+speed=16;score=0;lane=1;px=0;py=0;vy=0;grounded=true;dead=false;blink=0;nextSpawn=40;
 player.setEnabled(true);document.getElementById("over").style.display="none";
 }
 function crash(){
@@ -274,7 +289,7 @@ if(dead)return;
 dead=true;deadTimer=0;blink=0;
 crashFx.emitter=new BABYLON.Vector3(px,1,0);
 crashFx.manualEmitCount=160;
-if(score>best){best=Math.floor(score);localStorage.setItem("best2040",best);document.getElementById("best").textContent="MEJOR "+best;}
+if(score>best){best=Math.floor(score);saveBest();document.getElementById("best").textContent="MEJOR "+best;}
 document.getElementById("final").textContent="PUNTOS "+Math.floor(score);
 setTimeout(()=>{document.getElementById("over").style.display="flex";player.setEnabled(false);},60);
 }
@@ -300,16 +315,13 @@ if(e.code==="ArrowRight"||e.code==="KeyD")moveLane(1);
 let ptrX=0,ptrY=0,ptrT=0;
 canvas.addEventListener("pointerdown",(e)=>{ptrX=e.clientX;ptrY=e.clientY;ptrT=performance.now();});
 canvas.addEventListener("pointerup",(e)=>{
-const dx=e.clientX-ptrX,dy=e.clientY-ptrY,dt=performance.now()-ptrT;
-if(dead){if(dt<600&&Math.hypot(dx,dy)<40)resetRun();return;}
+const dx=e.clientX-ptrX,dy=e.clientY-ptrY,dtms=performance.now()-ptrT;
+if(dead){if(dtms<600&&Math.hypot(dx,dy)<40)resetRun();return;}
 if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy))moveLane(dx>0?1:-1);
-else if(dt<400)jump();
+else if(dtms<400)jump();
 });
 
-let t=0,last=performance.now();
-engine.runRenderLoop(()=>{
-const now=performance.now();
-const dt=Math.min(0.05,(now-last)/1000);last=now;t+=dt;
+function tick(dt,t){
 sunMat.setFloat("uTime",t);
 celMats.forEach(m=>m.setVector3("uCam",cam.position));
 gridMat.setVector3("uCamPos",cam.position);
@@ -321,7 +333,7 @@ scroll+=speed*dt;
 gridMat.setFloat("uScroll",scroll);
 runPhase+=speed*dt*0.55;
 
-if(grounded&&score>nextSpawn){spawnObstacle();nextSpawn=score+16+Math.random()*22;}
+if(score>nextSpawn){spawnObstacle();nextSpawn=score+16+Math.random()*22;}
 
 for(let i=obstacles.length-1;i>=0;i--){
 const o=obstacles[i];
@@ -379,10 +391,26 @@ cam.position=BABYLON.Vector3.Lerp(cam.position,camPos,Math.min(1,dt*5));
 camTarget.x+=(px*0.8-camTarget.x)*Math.min(1,dt*5);
 camTarget.y+=(1.6+py*0.5-camTarget.y)*Math.min(1,dt*5);
 cam.setTarget(camTarget);
+}
 
+let t=0,last=performance.now();
+engine.runRenderLoop(()=>{
+const now=performance.now();
+const dt=Math.min(0.05,(now-last)/1000);last=now;t+=dt;
+try{
+tick(dt,t);
+}catch(e){
+showErr("LOOP",e.message);
+}
 scene.render();
 });
 window.addEventListener("resize",()=>engine.resize());
+setTimeout(()=>{
+try{
+if(!body.isReady(true))showErr("SHADER","El material cel no compiló en este WebGL");
+}catch(e){}
+},1500);
+})();
 </script>
 </body>
 </html>
