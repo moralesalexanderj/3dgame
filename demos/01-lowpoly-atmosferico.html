@@ -121,6 +121,7 @@ for(let i=0;i<90;i++)tree((Math.random()-0.5)*W*0.86,(Math.random()-0.5)*W*0.86)
 
 const rockMat=new BABYLON.StandardMaterial("rm",scene);
 rockMat.diffuseColor=new BABYLON.Color3(0.55,0.53,0.58);rockMat.specularColor=new BABYLON.Color3(0,0,0);
+const islands=[];
 function island(x,z,y,s){
 const g=new BABYLON.TransformNode("isl",scene);
 const base=BABYLON.MeshBuilder.CreateCylinder("b",{height:s*2.4,diameterTop:s*2.6,diameterBottom:0.5,tessellation:7},scene);
