@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Galería — 6 estilos 3D en un archivo</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(1200px 600px at 50% -10%,#141a33,#05060d 70%);color:#e8ecf5;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:48px 20px}
+h1{font-size:26px;margin:0 0 6px;letter-spacing:.3px}
+.sub{opacity:.65;margin:0 0 36px;font-size:14px;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;max-width:1080px;width:100%}
+a.card{display:block;text-decoration:none;color:inherit;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:20px;transition:transform .15s ease,border-color .15s ease,background .15s ease}
+a.card:hover{transform:translateY(-3px);border-color:rgba(120,190,255,.55);background:rgba(120,190,255,.06)}
+.card .n{font-size:12px;letter-spacing:2px;opacity:.5}
+.card h2{margin:6px 0 8px;font-size:18px}
+.card p{margin:0;font-size:13px;opacity:.7;line-height:1.5}
+.tag{display:inline-block;margin-top:12px;font-size:11px;padding:3px 9px;border-radius:99px;border:1px solid rgba(255,255,255,.18);opacity:.8}
+</style>
+</head>
+<body>
+<h1>6 estilos 3D · un archivo por propuesta</h1>
+<p class="sub">Cada demo es un único HTML autocontenido, dependencias solo por CDN. Ábrelos directamente en el navegador (ideal probar también en móvil).</p>
+<div class="grid">
+<a class="card" href="01-lowpoly-atmosferico.html"><span class="n">OPCIÓN 1</span><h2>Low-poly atmosférico</h2><p>Estilo "A Short Hike / Monument Valley": flat shading, cielo en gradiente, niebla exponencial, islas flotantes. Coste GPU mínimo.</p><span class="tag">Babylon.js</span></a>
+<a class="card" href="02-neon-synthwave.html"><span class="n">OPCIÓN 2</span><h2>Neón Synthwave</h2><p>Grid wireframe animado, sol con scanlines, cordilleras de neón y bloom fuerte. Look "Outrun / Geometry Wars".</p><span class="tag">three.js + bloom</span></a>
+<a class="card" href="03-voxel-iluminado.html"><span class="n">OPCIÓN 3</span><h2>Voxel iluminado</h2><p>Diorama voxel estilo "Vox / Cloudpunk": ~6.000 bloques con thin instances (≈8 draw calls), nubes a la deriva.</p><span class="tag">Babylon.js thin instances</span></a>
+<a class="card" href="04-toon-outline.html"><span class="n">OPCIÓN 4</span><h2>Toon + outline + juice</h2><p>Cel shading de 2 bandas, rim light, outline por render pass, blob shadow y partículas al saltar. Estilo "Hi-Fi Rush / BotW / Astro Bot".</p><span class="tag">Babylon.js + shaders</span></a>
+<a class="card" href="05-volumetrico-falso.html"><span class="n">OPCIÓN 5</span><h2>Volumétrico falso</h2><p>God rays, niebla en billboards y polvo flotante con blending aditivo: apariencia volumétrica AAA sin raymarching.</p><span class="tag">Babylon.js + partículas</span></a>
+<a class="card" href="06-holograma.html"><span class="n">OPCIÓN 6</span><h2>Holograma sci-fi</h2><p>Núcleo fresnel con scanlines y glitch, anillos orbitales, partículas y bloom. Look "Tron / interfaz sci-fi".</p><span class="tag">three.js + shaders</span></a>
+</div>
+</body>
+</html>

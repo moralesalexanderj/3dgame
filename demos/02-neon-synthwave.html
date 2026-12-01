@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Opción 2 — Neón Synthwave</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#05000e;font-family:system-ui,sans-serif}
+#c{width:100%;height:100%;touch-action:none;outline:none;display:block}
+.hud{position:fixed;top:14px;left:16px;color:#fff;text-shadow:0 0 8px rgba(255,46,166,.8);pointer-events:none;z-index:2}
+.hud h1{margin:0;font-size:17px;font-weight:700;letter-spacing:.4px}
+.hud p{margin:2px 0 0;font-size:12px;opacity:.75}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud"><h1>2 · Neón Synthwave</h1><p>Grid wireframe + bloom · three.js · arrastra para orbitar</p></div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+
+const canvas=document.getElementById('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+renderer.setSize(innerWidth,innerHeight);
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x05000e);
+scene.fog=new THREE.Fog(0x05000e,45,170);
+
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,0.1,500);
+camera.position.set(0,8,30);
+
+const controls=new OrbitControls(camera,canvas);
+controls.target.set(0,7,-40);
+controls.enableDamping=true;controls.dampingFactor=0.06;
+controls.autoRotate=true;controls.autoRotateSpeed=0.35;
+controls.minDistance=15;controls.maxDistance=90;
+controls.maxPolarAngle=Math.PI*0.52;
+
+const gridGeo=new THREE.PlaneGeometry(280,280,110,110);
+gridGeo.rotateX(-Math.PI/2);
+const base=gridGeo.attributes.position.array.slice();
+const grid=new THREE.Mesh(gridGeo,new THREE.MeshBasicMaterial({color:0xff2ea6,wireframe:true}));
+scene.add(grid);
+
+function ridge(z,h0,amp,color,seed){
+const pts=[];
+for(let x=-160;x<=160;x+=4){
+const y=h0+Math.abs(Math.sin(x*0.05+seed))*amp+Math.abs(Math.sin(x*0.013+seed*2))*amp*1.6;
+pts.push(new THREE.Vector3(x,y,z));
+}
+const g=new THREE.BufferGeometry().setFromPoints(pts);
+return new THREE.Line(g,new THREE.LineBasicMaterial({color}));
+}
+scene.add(ridge(-72,0,9,0x29e6ff,1.7));
+scene.add(ridge(-95,2,14,0x7a5cff,4.2));
+scene.add(ridge(-58,0,5,0xff2ea6,0.4));
+
+const sunMat=new THREE.ShaderMaterial({
+uniforms:{uTime:{value:0}},
+vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+fragmentShader:`precision highp float;varying vec2 vUv;uniform float uTime;
+void main(){
+float y=vUv.y;
+vec3 col=mix(vec3(1.0,0.85,0.25),vec3(1.0,0.12,0.5),y);
+if(y<0.52){
+float s=step(0.42,fract(y*22.0+uTime*0.35));
+col*=mix(0.12,1.0,s);
+}
+gl_FragColor=vec4(col,1.0);
+}`
+});
+const sun=new THREE.Mesh(new THREE.CircleGeometry(17,72),sunMat);
+sun.position.set(0,15,-118);
+scene.add(sun);
+
+const starGeo=new THREE.BufferGeometry();
+const sp=new Float32Array(900*3);
+for(let i=0;i<900;i++){
+const a=Math.random()*Math.PI*2,e=Math.random()*Math.PI*0.5,r=180;
+sp[i*3]=Math.cos(a)*Math.cos(e)*r;sp[i*3+1]=Math.sin(e)*r*0.7+10;sp[i*3+2]=Math.sin(a)*Math.cos(e)*r;
+}
+starGeo.setAttribute('position',new THREE.BufferAttribute(sp,3));
+const stars=new THREE.Points(starGeo,new THREE.PointsMaterial({color:0xbfd4ff,size:1.1,sizeAttenuation:false,fog:false,transparent:true,opacity:0.85}));
+scene.add(stars);
+
+const composer=new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene,camera));
+const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),1.25,0.75,0.0);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+addEventListener('resize',()=>{
+camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);
+});
+
+const pos=gridGeo.attributes.position;
+let t=0;
+renderer.setAnimationLoop(()=>{
+t+=0.016;
+sunMat.uniforms.uTime.value=t;
+for(let i=0;i<pos.count;i++){
+const x=base[i*3],z=base[i*3+2];
+pos.setY(i,Math.sin(x*0.075+t*1.4)*1.6+Math.cos(z*0.06+t*1.1)*1.6+Math.sin((x+z)*0.03+t*0.7)*1.2);
+}
+pos.needsUpdate=true;
+stars.rotation.y=t*0.004;
+controls.update();
+composer.render();
+});
+</script>
+</body>
+</html>
